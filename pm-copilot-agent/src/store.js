@@ -14,6 +14,12 @@ function load() {
   try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { db = EMPTY(); }
   db = Object.assign(EMPTY(), db);
   migrate(db);
+  // A write that was in flight when the process stopped: nothing can tell whether Jira got it, so
+  // put it back for a person to decide, with a note to check the ticket first.
+  for (const s of db.suggestions) if (s.status === 'applying') {
+    s.status = 'pending'; s.interrupted = `Approval by ${s.applyingBy || '?'} at ${s.applyingSince || '?'} was interrupted; check Jira before approving again`;
+    delete s.applyingBy; delete s.applyingSince;
+  }
   return db;
 }
 
