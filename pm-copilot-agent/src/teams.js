@@ -115,9 +115,10 @@ function pendingCard(s, m) {
     body: [
       { type: 'TextBlock', text: `${KIND[s.kind] || s.kind}${s.jiraKey ? ` ${s.jiraKey}` : ''}`, isSubtle: true, size: 'Small', wrap: true },
       { type: 'TextBlock', text: short(s.title, 200), weight: 'Bolder', size: 'Medium', wrap: true },
-      { type: 'TextBlock', text: short(s.detail, 900), wrap: true },
       { type: 'FactSet', facts },
-      ...(s.evidence ? [{ type: 'TextBlock', text: `纪要原文：“${short(s.evidence, 300)}”`, isSubtle: true, wrap: true, size: 'Small' }] : []),
+      // The chat may include the client, so the card carries only the headline. The detail and the
+      // meeting quote stay behind the dashboard's own sign-in.
+      { type: 'TextBlock', text: '详情和会议纪要原文请在 Delivery Copilot 中查看。Details in Delivery Copilot.', isSubtle: true, wrap: true, size: 'Small' },
       { type: 'Input.Text', id: 'reason', placeholder: '驳回原因（驳回时必填）Reason, required to reject', isMultiline: true },
     ],
     actions: [
@@ -138,7 +139,6 @@ function decidedCard(s) {
       { type: 'TextBlock', text: short(s.title, 200), weight: 'Bolder', wrap: true },
       { type: 'TextBlock', text: `${ok ? '✅ 已批准 Approved' : '❌ 已驳回 Rejected'} · ${s.decidedBy || ''} · ${when} UTC`, color: ok ? 'Good' : 'Attention', wrap: true },
       ...(where ? [{ type: 'TextBlock', text: where, isSubtle: true, wrap: true }] : []),
-      ...(!ok && s.rejectReason ? [{ type: 'TextBlock', text: `原因 Reason: ${short(s.rejectReason, 300)}`, isSubtle: true, wrap: true }] : []),
     ],
     actions: ok && s.jira && s.jira.url ? [{ type: 'Action.OpenUrl', title: '打开 Jira', url: s.jira.url }] : [],
   };
@@ -189,15 +189,24 @@ async function handle(a, deps) {
   // Who is acting: the roster gives their email / UPN, which is what TEAMS_APPROVERS lists.
   const who = await member(conv, a.from && a.from.id) || {};
   const email = lower(who.email || who.userPrincipalName);
-  const isApprover = !!email && cfg.approvers.includes(email);
   const name = who.name || (a.from && a.from.name) || email || 'Teams user';
+  // Two checks, both required. TEAMS_APPROVERS (server .env) is the outer list. Inside it, the
+  // person's rda.ai email is their Delivery Copilot account, and that account must hold "approve"
+  // now, under Roles & Access, exactly as on the web page.
+  const listed = !!email && cfg.approvers.includes(email);
+  const acct = (deps.permsFor && email) ? deps.permsFor(email) : { known: false, perms: { actions: [], projects: [] } };
+  const isApprover = listed && acct.known && acct.perms.actions.includes('approve');
+  const why = !listed ? '你不在 Teams 审批人名单里' : !acct.known ? '你的 rda.ai 账号还没有登录过 Delivery Copilot（或已超过 30 天），请先登录一次'
+    : '你的 Delivery Copilot 账号没有批准权限';
+  const canSee = (project) => !deps.canSee || deps.canSee(acct.perms, project);
 
   const v = a.value || {};
   if (v.verb === 'pmc-approve' || v.verb === 'pmc-reject') {
     const db = deps.store.load(), s = db.suggestions.find(x => x.id === v.id);
     if (!registered() || lower(conv.id) !== lower(load().conversation.id)) return reply(conv, a, '这个聊天还没有登记为审批群。');
-    if (!isApprover) return reply(conv, a, `${name}：你不在审批人名单里，这次操作没有执行。`);
+    if (!isApprover) return reply(conv, a, `${name}：${why}，这次操作没有执行。`);
     if (!s) return reply(conv, a, '找不到这条待办，可能已被重新分析替换。');
+    if (!canSee(s.project)) return reply(conv, a, `${name}：你的 Delivery Copilot 账号看不到这个项目，这次操作没有执行。`);
     if (s.status !== 'pending') { await cardDecided(s); return; }
     const reason = String(v.reason || '').trim();
     if (v.verb === 'pmc-reject' && !reason) return reply(conv, a, `${name}：驳回需要填写原因。`);
@@ -215,15 +224,15 @@ async function handle(a, deps) {
   // Accepts "@Luna register" and the commands the existing Luna app lists ("/luna register control-room").
   const text = lower(String(a.text || '').replace(/<at>[^<]*<\/at>/gi, '').replace(/^\s*\/?luna\b/i, '')).trim();
   if (/^register\b/.test(text)) {
-    if (!isApprover) return reply(conv, a, `${name}：只有审批人可以登记审批群。`);
+    if (!isApprover) return reply(conv, a, `${name}：${why}，不能登记审批群。`);
     load().conversation = { ...conv, registeredBy: name, registeredAt: new Date().toISOString() }; save();
     return reply(conv, a, '已登记：之后的会议待办会发到这个群。发送「@Luna pending」可补发当前待审批的事项。');
   }
   if (/^pending\b/.test(text)) {
-    if (!isApprover) return reply(conv, a, `${name}：只有审批人可以补发待办。`);
+    if (!isApprover) return reply(conv, a, `${name}：${why}，不能补发待办。`);
     if (!registered() || lower(conv.id) !== lower(load().conversation.id)) return reply(conv, a, '请先在这个群发送「@Luna register」。');
     const db = deps.store.load();
-    const list = db.suggestions.filter(wanted).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt))).slice(0, cfg.backlogLimit);
+    const list = db.suggestions.filter(x => wanted(x) && canSee(x.project)).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt))).slice(0, cfg.backlogLimit);
     let n = 0;
     for (const s of list) { const m = db.meetings.find(x => x.id === s.meetingId) || {}; n += (await postSuggestions([s], m)).posted; }
     return reply(conv, a, n ? `已补发 ${n} 条待审批事项。` : '没有需要补发的待审批事项。');

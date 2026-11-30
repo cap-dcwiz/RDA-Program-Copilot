@@ -83,8 +83,37 @@ function saveAccess(next) {
 /* ---------- who is calling ---------- */
 const bearer = (req) => { const m = (req.headers.authorization || '').match(/^Bearer\s+(.+)$/i); return m ? m[1].trim() : null; };
 
+/* ---------- the same person, seen from Teams ----------
+   Teams gives us the person's rda.ai email and nothing else; their dashboard roles partly come
+   from Product Center roles, which only a dashboard sign-in reveals. So every sign-in records
+   email -> Product Center identity (data/identities.json, no tokens), and permsForEmail() works out
+   what that account may do now, through the same role matrix and mapping as a web request.
+   Changing someone's access on Roles & Access therefore applies in Teams immediately; a change to
+   their Product Center roles applies from their next dashboard sign-in. */
+const IDS = path.join(DATA_DIR, 'identities.json');
+const SEEN_MAX_DAYS = 30;
+function remember(identity) {
+  const email = lower(identity.email); if (!email) return;
+  const all = read(IDS, {}), prev = all[email] || {};
+  const rec = { username: identity.username, displayName: identity.displayName || identity.username, pcRoles: identity.pcRoles || [] };
+  const same = prev.username === rec.username && JSON.stringify(prev.pcRoles || []) === JSON.stringify(rec.pcRoles);
+  if (same && prev.seenAt && Date.now() - Date.parse(prev.seenAt) < 3600e3) return;   // whoIs runs on every request
+  all[email] = { ...rec, seenAt: new Date().toISOString() };
+  write(IDS, all);
+}
+/** What the dashboard account with this email may do. `known` is false when the account has never
+    signed in here (or not within 30 days) and has no named mapping either. */
+function permsForEmail(email) {
+  const e = lower(email), rec = read(IDS, {})[e];
+  const fresh = rec && rec.seenAt && Date.now() - Date.parse(rec.seenAt) < SEEN_MAX_DAYS * 864e5;
+  const rs = roles(), a = access();
+  const roleIds = P.rolesFor(a, { email: e, username: fresh ? rec.username : '', pcRoles: fresh ? rec.pcRoles : [] }, rs);
+  return { known: !!(fresh || a.byUser[e]), roles: roleIds, perms: P.effective(rs, roleIds), name: rec && rec.displayName };
+}
+
 /** Shape the rest of the server expects. `source` says where the identity came from. */
 function principal(identity, token) {
+  try { remember(identity); } catch (e) { console.warn('[auth] could not record identity:', e.message); }
   const rs = roles();
   const roleIds = P.rolesFor(access(), identity, rs);
   return {
@@ -118,4 +147,4 @@ async function login(username, password) {
 /** Sign out. The JWT belongs to Product Center, so all we can do is stop trusting our cache. */
 const logout = (token) => pc.forget(token);
 
-module.exports = { whoIs, login, logout, roles, saveRoles, access, saveAccess, signInWith: () => require('./config').productCenter };
+module.exports = { whoIs, login, logout, roles, saveRoles, access, saveAccess, permsForEmail, signInWith: () => require('./config').productCenter };

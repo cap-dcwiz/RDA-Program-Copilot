@@ -275,7 +275,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const activity = await readBody(req);
       await teams.verify(req.headers.authorization, activity);
-      await teams.handle(activity, { decide: agent.decide, store });
+      await teams.handle(activity, { decide: agent.decide, store, permsFor: auth.permsForEmail, canSee: P.canSeeProject });
       res.writeHead(200); return res.end();
     } catch (e) { if (e.status !== 401) console.error('[teams]', e); return send(res, e.status === 401 ? 401 : 500, { error: e.status === 401 ? 'Unauthorized' : 'Teams handler failed' }); }
   }

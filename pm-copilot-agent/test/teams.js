@@ -23,7 +23,7 @@ function jwt(claims, { alg = 'RS256', kid = 'k1', key = privateKey } = {}) {
 }
 
 const posted = [], updated = [], replies = [];
-const roster = { 'u-selena': { name: 'Selena Zhang', email: 'selena.zhang@rda.ai' }, 'u-bob': { name: 'Bob', email: 'bob@rda.ai' } };
+const roster = { 'u-selena': { name: 'Selena Zhang', email: 'selena.zhang@rda.ai' }, 'u-bob': { name: 'Bob', email: 'bob@rda.ai' }, 'u-sherry': { name: 'Sherry Liu', email: 'sherry.liu@rda.ai' } };
 global.fetch = async (url, o = {}) => {
   const ok = (j) => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) });
   if (url.includes('openidconfiguration')) return ok({ jwks_uri: 'https://login.botframework.com/v1/.well-known/keys' });
@@ -48,11 +48,16 @@ const db = { suggestions: [
   { id: 's3', status: 'pending', kind: 'comment', jiraKey: 'BA-1', project: 'bdc', title: 'Other project', detail: 'd', meetingId: 'm1', createdAt: '2026-11-20' } ],
   meetings: [{ id: 'm1', title: 'DayOne NTP-E Weekly Meeting', date: '2026-11-20T09:30:00+08:00' }] };
 const store = { load: () => db };
+// Delivery Copilot accounts by email, as auth.permsForEmail would answer.
+const accounts = { 'selena.zhang@rda.ai': { known: true, perms: { actions: ['approve'], projects: ['*'] } },
+  'sherry.liu@rda.ai': { known: true, perms: { actions: [], projects: ['*'] } } };
+const permsFor = (e) => accounts[e] || { known: false, perms: { actions: [], projects: [] } };
+const canSee = (perms, p) => perms.projects.includes('*') || perms.projects.includes(p);
 const decisions = [];
 const decide = async (id, d, user, extra) => { const s = db.suggestions.find(x => x.id === id); decisions.push([id, d, user.name, user.via]);
   Object.assign(s, { status: d === 'approve' ? 'approved' : 'rejected', decidedBy: user.name, decidedAt: '2026-11-25T10:00:00Z', rejectReason: extra.reason,
     jira: d === 'approve' ? { dryRun: false, url: 'https://projects-teams.atlassian.net/browse/BA-2447' } : undefined }); return s; };
-const deps = { decide, store };
+const deps = { decide, store, permsFor, canSee };
 
 (async () => {
   try {
@@ -70,18 +75,28 @@ const deps = { decide, store };
 
     // 2. Only an approver can register the chat; then "pending" posts this project's to-dos only.
     await teams.handle(act('u-bob', { text: '<at>Luna</at> register' }), deps);
-    assert.equal(teams.registered(), false); assert.match(replies.pop(), /只有审批人/);
+    assert.equal(teams.registered(), false); assert.match(replies.pop(), /不在 Teams 审批人名单/);
     await teams.handle(act('u-selena', { text: '<at>Luna</at> /luna register control-room' }), deps);
     assert.equal(teams.registered(), true);
     await teams.handle(act('u-selena', { text: '<at>Luna</at> pending' }), deps);
     assert.equal(posted.length, 2);                                   // s3 is another project
     assert.match(JSON.stringify(posted[0]), /pmc-approve/);
+    // The card is a headline only: no detail, no meeting quote.
+    db.suggestions[0].evidence = 'secret quote'; assert.ok(!/secret quote|"text":"d"/.test(JSON.stringify(require('../src/teams').pendingCard(db.suggestions[0], db.meetings[0]))));
     await teams.handle(act('u-selena', { text: 'pending' }), deps);
     assert.equal(posted.length, 2);                                   // not posted twice
 
     // 3. A non-approver's click does nothing.
     await teams.handle(act('u-bob', { value: { verb: 'pmc-approve', id: 's1' }, replyToId: 'card-1' }), deps);
-    assert.equal(decisions.length, 0); assert.match(replies.pop(), /不在审批人名单/);
+    assert.equal(decisions.length, 0); assert.match(replies.pop(), /不在 Teams 审批人名单/);
+    // On the list, but the Delivery Copilot account has no "approve": refused too.
+    await teams.handle(act('u-sherry', { value: { verb: 'pmc-approve', id: 's1' } }), deps);
+    assert.equal(decisions.length, 0); assert.match(replies.pop(), /没有批准权限/);
+    // Has "approve", but cannot see the project: refused.
+    accounts['selena.zhang@rda.ai'].perms.projects = ['bdc'];
+    await teams.handle(act('u-selena', { value: { verb: 'pmc-approve', id: 's1' } }), deps);
+    assert.equal(decisions.length, 0); assert.match(replies.pop(), /看不到这个项目/);
+    accounts['selena.zhang@rda.ai'].perms.projects = ['*'];
 
     // 4. Approve → decided as the Teams user, card replaced with the result.
     await teams.handle(act('u-selena', { value: { verb: 'pmc-approve', id: 's1' }, replyToId: 'card-1' }), deps);
@@ -93,7 +108,7 @@ const deps = { decide, store };
     assert.equal(decisions.length, 0); assert.match(replies.pop(), /驳回需要填写原因/);
     await teams.handle(act('u-selena', { value: { verb: 'pmc-reject', id: 's2', reason: 'Duplicate' } }), deps);
     assert.deepEqual(decisions.pop(), ['s2', 'reject', 'Selena Zhang', 'teams']);
-    assert.match(JSON.stringify(updated.pop()), /已驳回 Rejected[\s\S]*Duplicate/);
+    const rej = JSON.stringify(updated.pop()); assert.match(rej, /已驳回 Rejected/); assert.ok(!/Duplicate/.test(rej), 'reason stays off the shared card');
 
     // 6. Clicking an already-decided card just refreshes it.
     await teams.handle(act('u-selena', { value: { verb: 'pmc-approve', id: 's1' } }), deps);

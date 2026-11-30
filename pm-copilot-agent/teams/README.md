@@ -31,9 +31,16 @@ Deciding on the web page updates the card too. Code: `src/teams.js`.
 
 ## Rules
 
-- Only people in `TEAMS_APPROVERS` (matched on their Teams sign-in email) can approve, reject,
-  register or post the backlog. Anyone else's click is refused with a message, and nothing is written.
-- Rejecting requires a reason (the text box on the card).
-- Every inbound call is checked as a Bot Framework token (signature, issuer, audience = our App ID,
-  expiry, serviceUrl, Teams channel) before it is read; anything else gets 401.
+- Two checks, both required, for approve / reject / register / pending:
+  1. the person's Teams email is in `TEAMS_APPROVERS` (server `.env`), and
+  2. their Delivery Copilot account (same rda.ai email) holds **approve** under Roles & Access,
+     and can see the to-do's project. Changing access on Roles & Access applies in Teams at once.
+     Accounts whose access comes from a Product Center role must have signed in to the dashboard
+     within the last 30 days (that sign-in is how their roles become known); people mapped by
+     name on Roles & Access need no sign-in.
+- The chat may include the client, so cards carry only the headline (title, project, owner, due,
+  meeting). Detail, meeting quotes and reject reasons stay in the dashboard.
+- Rejecting requires a reason (typed on the card, not shown to the chat).
+- Every inbound call is verified as a Bot Framework token (signature, issuer, audience = our App ID,
+  expiry, serviceUrl, our tenant, Teams channel) before it is read; anything else gets 401.
 - Check status at `/api/health` → `teams: { configured, registered }`.
