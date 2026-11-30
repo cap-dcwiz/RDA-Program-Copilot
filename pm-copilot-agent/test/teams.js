@@ -65,6 +65,8 @@ const deps = { decide, store };
       await assert.rejects(teams.verify(auth, a), (e) => e.status === 401, why);
     }
     await assert.rejects(teams.verify(jwt({}), { ...a, channelId: 'webchat' }), (e) => e.status === 401, 'non-Teams channel');
+    await assert.rejects(teams.verify(jwt({ serviceUrl: undefined }), a), (e) => e.status === 401, 'token without serviceUrl claim');
+    await assert.rejects(teams.verify(jwt({}), { ...a, conversation: { ...conv, tenantId: 'other-tenant' } }), (e) => e.status === 401, 'other tenant');
 
     // 2. Only an approver can register the chat; then "pending" posts this project's to-dos only.
     await teams.handle(act('u-bob', { text: '<at>Luna</at> register' }), deps);

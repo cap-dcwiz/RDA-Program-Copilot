@@ -64,7 +64,12 @@ async function verify(authorization, activity) {
   if (claims.aud !== cfg.appId) throw deny('wrong audience');
   if (!claims.exp || now > claims.exp + SKEW) throw deny('expired');
   if (claims.nbf && now < claims.nbf - SKEW) throw deny('not yet valid');
-  if (activity.serviceUrl && claims.serviceUrl && claims.serviceUrl !== activity.serviceUrl) throw deny('serviceUrl mismatch');
+  // Outbound calls send our app token to the activity's serviceUrl, so it must be the one the
+  // Bot Framework signed. A token without the claim cannot vouch for it: refuse.
+  if (!activity.serviceUrl || !claims.serviceUrl || claims.serviceUrl !== activity.serviceUrl) throw deny('serviceUrl missing or mismatched');
+  // Only our own tenant's chats.
+  const tenant = (activity.conversation && activity.conversation.tenantId) || (activity.channelData && activity.channelData.tenant && activity.channelData.tenant.id);
+  if (cfg.tenantId && tenant !== cfg.tenantId) throw deny('other tenant');
   if (Array.isArray(key.endorsements) && activity.channelId && !key.endorsements.includes(activity.channelId)) throw deny('channel not endorsed');
   if (activity.channelId !== 'msteams') throw deny('not a Teams activity');
 }
