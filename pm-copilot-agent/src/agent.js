@@ -69,22 +69,50 @@ async function syncGranola(by) {
   try { return await syncing; } finally { syncing = null; }
 }
 
+/* One decision per suggestion, even if the clicks arrive together.
+
+   `status !== 'pending'` was the only guard, and the status was written after awaiting the Jira
+   write — so a second click that arrived during that await still saw 'pending' and wrote again.
+   BA-2447 carries the result: three identical comments at 17:44:10.267, .484 and .725 on
+   2026-11-25, each @-mentioning the assignee, from one approval that was clicked three times
+   217ms apart. Checking and claiming have to happen with no await between them.
+
+   The claim is held in memory, not in the stored status. A persisted 'applying' state would
+   survive a crash mid-write as a suggestion in a state no page renders and nothing clears —
+   trading a race for a stuck record. In one process a Set is enough, and the one window it does
+   not cover is named below rather than papered over.
+
+   Residual, deliberately: if the process dies between the Jira write and the status write, the
+   suggestion returns as 'pending' and approving it again writes to Jira twice. That is a crash
+   window, not a double click, and closing it needs an idempotency key on the Jira call. */
+const deciding = new Set();
+
 async function decide(id, decision, user, extra = {}) {
   const db = store.load();
   const s = db.suggestions.find(x => x.id === id);
   if (!s) throw Object.assign(new Error('Suggestion not found'), { status: 404 });
   if (s.status !== 'pending') throw Object.assign(new Error(`Already ${s.status}`), { status: 409 });
-  const m = db.meetings.find(x => x.id === s.meetingId) || { title: 'Unknown meeting', date: '' };
-  if (decision === 'approve') {
-    s.jira = await jira.apply(s, m, user);
-    s.status = 'approved';
-  } else {
-    s.status = 'rejected'; s.rejectReason = extra.reason || null;
+  // `inFlight` so a caller can tell "someone already decided this" from "the first click of this
+  // one is still running", and refresh rather than redraw. Both are 409: same resource, conflict.
+  if (deciding.has(id)) throw Object.assign(new Error('Already being decided'), { status: 409, inFlight: true });
+  deciding.add(id);
+  try {
+    const m = db.meetings.find(x => x.id === s.meetingId) || { title: 'Unknown meeting', date: '' };
+    if (decision === 'approve') {
+      s.jira = await jira.apply(s, m, user);
+      s.status = 'approved';
+    } else {
+      s.status = 'rejected'; s.rejectReason = extra.reason || null;
+    }
+    s.decidedBy = user.name; s.decidedAt = new Date().toISOString();
+    store.audit(user.name, decision, s.id, `${s.kind} ${s.jiraKey || ''} ${s.title}${s.jira && s.jira.dryRun ? ' (dry run)' : ''}`.trim());
+    store.save();
+    return s;
+  } finally {
+    // Released on failure too: a Jira write that threw leaves the suggestion 'pending' on purpose,
+    // so whoever approved it can read the error and try again.
+    deciding.delete(id);
   }
-  s.decidedBy = user.name; s.decidedAt = new Date().toISOString();
-  store.audit(user.name, decision, s.id, `${s.kind} ${s.jiraKey || ''} ${s.title}${s.jira && s.jira.dryRun ? ' (dry run)' : ''}`.trim());
-  store.save();
-  return s;
 }
 
 const EDITABLE = ['title', 'detail', 'newDueDate', 'owner', 'jiraKey', 'kind', 'project'];
