@@ -73,11 +73,19 @@ async function decide(id, decision, user, extra = {}) {
   const db = store.load();
   const s = db.suggestions.find(x => x.id === id);
   if (!s) throw Object.assign(new Error('Suggestion not found'), { status: 404 });
+  if (s.status === 'applying') throw Object.assign(new Error(`Already being written to Jira (approved by ${s.applyingBy || 'someone'})`), { status: 409 });
   if (s.status !== 'pending') throw Object.assign(new Error(`Already ${s.status}`), { status: 409 });
   const m = db.meetings.find(x => x.id === s.meetingId) || { title: 'Unknown meeting', date: '' };
   if (decision === 'approve') {
-    s.jira = await jira.apply(s, m, user);
-    s.status = 'approved';
+    // Claim it before the first await. The status used to change only after the Jira write
+    // returned, so two clicks a few hundred ms apart both passed the check above and both wrote:
+    // BA-2447 got the same comment three times on 25 Nov. Node runs this synchronously up to the
+    // await, so a second call now sees 'applying' and stops.
+    s.status = 'applying'; s.applyingBy = user.name; s.applyingSince = new Date().toISOString();
+    store.save();
+    try { s.jira = await jira.apply(s, m, user); }
+    catch (e) { s.status = 'pending'; delete s.applyingBy; delete s.applyingSince; store.save(); throw e; }
+    s.status = 'approved'; delete s.applyingBy; delete s.applyingSince;
   } else {
     s.status = 'rejected'; s.rejectReason = extra.reason || null;
   }
