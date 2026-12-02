@@ -912,6 +912,44 @@ body.gated{padding-left:0;}
 .intro-fig .sw-box rect{fill:var(--panel3);stroke:var(--border2);stroke-width:1.2;}
 .intro-fig .sw-key rect{fill:var(--purple-bg);stroke:var(--purple);stroke-width:2;}
 .intro-fig .sw-h{font-size:13.5px;font-weight:700;}.intro-fig .sw-s{font-size:11.5px;fill:var(--text-dim);}
+/* ===== Delivery health (insight) ===== */
+.in-back{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-dim);cursor:pointer;margin-bottom:10px;}
+.in-back:hover{color:var(--text);}
+.in-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;}
+.in-chip{font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--border2);background:var(--panel);color:var(--text-dim);cursor:pointer;}
+.in-chip.on{background:var(--purple-bg);border-color:var(--purple);color:var(--text);}
+.in-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;color:var(--text-dim);margin:-4px 0 12px;}
+.in-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;}
+.in-rows{display:grid;gap:9px;}
+.in-row{display:grid;grid-template-columns:138px 1fr 46px;align-items:center;gap:10px;font-size:12.5px;}
+.in-row .in-lab{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.in-row .in-num{color:var(--text-dim);text-align:right;font-variant-numeric:tabular-nums;}
+.in-track{display:flex;gap:2px;height:16px;}
+.in-seg{height:100%;min-width:3px;cursor:default;}
+.in-seg:first-child{border-radius:4px 0 0 4px;}.in-seg:last-child{border-radius:0 4px 4px 0;}.in-seg:only-child{border-radius:4px;}
+.in-seg:hover{filter:brightness(1.25);}
+.in-bar{height:14px;border-radius:0 4px 4px 0;background:var(--purple);}
+.in-bar.heavy{background:var(--red);}
+.in-flag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:5px;margin:0 4px 3px 0;white-space:nowrap;}
+.in-flag.overdue,.in-flag.blocked{background:var(--red-bg);color:#fca5a5;}
+.in-flag.stale,.in-flag.nodue{background:var(--orange-bg);color:#fcd34d;}
+.in-flag.unassigned,.in-flag.orphan{background:var(--purple-bg);color:#c4b5fd;}
+.in-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+.in-table th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--text-dimmer);padding:0 10px 8px;border-bottom:1px solid var(--border);}
+.in-table td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top;}
+.in-table td.n{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text-dim);}
+.in-table a{color:var(--cyan);text-decoration:none;font-weight:700;}
+.in-btn{font-size:12px;font-weight:700;padding:5px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--panel2);color:var(--text);cursor:pointer;white-space:nowrap;}
+.in-btn:hover{border-color:var(--purple);}
+.in-btn[disabled]{opacity:.55;cursor:default;}
+.in-gap{border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--panel2);margin-bottom:10px;}
+.in-gap h4{margin:0 0 4px;font-size:13.5px;}
+.in-gap p{margin:0 0 6px;font-size:12.5px;color:var(--text-dim);line-height:1.5;}
+.in-gap q{display:block;font-size:12px;color:var(--text-dimmer);border-left:2px solid var(--border2);padding-left:8px;margin:6px 0 8px;font-style:italic;}
+.in-meet{font-size:12px;color:var(--text-dimmer);margin:0 0 8px;}
+.in-empty{font-size:12.5px;color:var(--text-dimmer);padding:6px 0;}
+.in-tip{position:fixed;z-index:9999;pointer-events:none;background:var(--panel3);border:1px solid var(--border2);border-radius:8px;padding:6px 9px;font-size:12px;color:var(--text);box-shadow:0 6px 20px rgba(0,0,0,.35);display:none;}
+.in-scroll{overflow-x:auto;}
 .intro-foot{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:14px 16px;background:linear-gradient(transparent,var(--bg) 35%);}
 .intro-skip{display:flex;align-items:center;gap:6px;color:var(--text-dim);font-size:13px;cursor:pointer;}
 .intro-go{border:0;border-radius:10px;padding:12px 22px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,var(--purple2),#8b5cf6);box-shadow:0 8px 28px rgba(109,94,248,.35);}
@@ -1197,6 +1235,7 @@ body.gated{padding-left:0;}
         <button class="tab active" data-page="portfolio" data-scope="all"><span data-i18n-en="Portfolio" data-i18n-zh="项目组合">Portfolio</span></button>
         <button class="tab" data-page="todo" data-scope="all"><span data-i18n-en="Meeting To-dos" data-i18n-zh="会议待办">Meeting To-dos</span><span id="pmcTodoBadge" class="tab-count" style="display:none"></span></button>
         <button class="tab" data-page="history" data-scope="all"><span data-i18n-en="Meeting History" data-i18n-zh="会议记录">Meeting History</span></button>
+        <button class="tab" data-page="insight" data-scope="all" hidden><span data-i18n-en="Delivery Health" data-i18n-zh="交付健康度">Delivery Health</span></button>
         <button class="tab" data-page="users" data-scope="all"><span data-i18n-en="Roles &amp; Access" data-i18n-zh="角色与访问">Roles &amp; Access</span></button>
         <button class="tab" data-page="overview" data-scope="project"><span data-i18n-en="Overview" data-i18n-zh="总览">Overview</span></button>
         <button class="tab" data-page="blocker" data-scope="project"><span data-i18n-en="Blocker Impact Map" data-i18n-zh="阻塞影响图">Blocker Impact Map</span></button>
@@ -1229,6 +1268,7 @@ body.gated{padding-left:0;}
         <div class="banner-title"><span data-i18n-en="Portfolio Brief" data-i18n-zh="组合简报">Portfolio Brief</span><span class="ai-tag">PM</span></div>
         <div class="banner-text" id="pfBrief"></div>
       </div>
+      <a class="panel-link" id="pfInsightLink" hidden style="margin:2px 0 0;flex-shrink:0;" onclick="openInsight()"><span data-i18n-en="Delivery health analysis" data-i18n-zh="查看交付健康度分析">Delivery health analysis</span> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></a>
     </div>
 
     <div class="pf-section-head">
@@ -1266,6 +1306,46 @@ body.gated{padding-left:0;}
   <!-- ============================================================ -->
   <!-- MEETING TO-DOS + MEETING HISTORY — served by pm-copilot-agent -->
   <!-- ============================================================ -->
+  <!-- DELIVERY HEALTH — from the Portfolio / DayOne brief; approvers who see every project only -->
+  <div class="page" id="page-insight">
+    <div class="page-head">
+      <div class="in-back" onclick="goPage(INS.from||'portfolio')">← <span data-i18n-en="Back" data-i18n-zh="返回">Back</span></div>
+      <h1><span data-i18n-en="Delivery Health" data-i18n-zh="交付健康度">Delivery Health</span></h1>
+      <p><span data-i18n-en="What the open client tickets in Jira say about delivery, and what the latest meetings committed to that Jira does not track. Each finding can become a to-do; nothing is written to Jira until it is approved." data-i18n-zh="Jira 里在途的客户工单反映出的交付状况，以及最近会议承诺了、Jira 却没有跟踪的事。每条发现都可以转成待办，审批之后才会写入 Jira。">What the open client tickets in Jira say about delivery, and what the latest meetings committed to that Jira does not track. Each finding can become a to-do; nothing is written to Jira until it is approved.</span></p>
+      <div class="pf-asof" id="inAsOf"></div>
+      <div class="in-chips" id="inProj"></div>
+    </div>
+    <div class="stats n6" id="inKpis"></div>
+    <div class="row2">
+      <div class="panel" style="min-width:0;">
+        <div class="panel-title"><span data-i18n-en="Can the dates be trusted?" data-i18n-zh="日期可信吗？">Can the dates be trusted?</span></div>
+        <div class="in-legend" id="inDatesLegend"></div>
+        <div class="in-rows" id="inDates"></div>
+      </div>
+      <div class="panel" style="min-width:0;">
+        <div class="panel-title"><span data-i18n-en="Days since the last update" data-i18n-zh="距上次更新的天数">Days since the last update</span></div>
+        <div class="in-legend" id="inIdleLegend"></div>
+        <div class="in-rows" id="inIdle"></div>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="panel" style="min-width:0;">
+        <div class="panel-title"><span data-i18n-en="Open client tickets per person" data-i18n-zh="每人手上的客户工单">Open client tickets per person</span></div>
+        <div class="in-rows" id="inLoad"></div>
+      </div>
+      <div class="panel" style="min-width:0;">
+        <div class="panel-title"><span data-i18n-en="Said in meetings, missing in Jira" data-i18n-zh="会上说了，Jira 里没有">Said in meetings, missing in Jira</span><span class="ai-tag">AI</span></div>
+        <div id="inGaps"></div>
+      </div>
+    </div>
+    <div class="panel" style="min-width:0;margin-bottom:18px;">
+      <div class="panel-title"><span data-i18n-en="Tickets that need a person" data-i18n-zh="需要有人处理的工单">Tickets that need a person</span></div>
+      <div class="in-chips" id="inFlagChips" style="margin:0 0 12px;"></div>
+      <div class="in-scroll" id="inFindings"></div>
+    </div>
+  </div>
+  <div class="in-tip" id="inTip"></div>
+
   <div class="page" id="page-todo">
     <div class="page-head">
       <h1><span data-i18n-en="Meeting To-dos" data-i18n-zh="会议待办">Meeting To-dos</span></h1>
@@ -1354,7 +1434,7 @@ body.gated{padding-left:0;}
         <div class="banner-title"><span data-i18n-en="Selena Program Brief" data-i18n-zh="Selena 项目简报">Selena Program Brief</span><span class="ai-tag">AI</span></div>
         <div class="banner-text"><span data-i18n-en="Historical BMS Data remains the primary blocker and is affecting Digital Twin work and MS2 calibration. Calibration for the first data center (Month 2) has started; current focus is consolidating historical data and coordinating with BMS/PMS vendors to keep Digital Twin calibration on track." data-i18n-zh="历史 BMS 数据仍是主要阻塞项,正影响数字孪生工作和 MS2 标定。首个数据中心(第2月)的标定已经开始;当前重点是整合历史数据,并与 BMS/PMS 供应商协调,确保数字孪生标定按计划推进。">Historical BMS Data remains the primary blocker and is affecting Digital Twin work and MS2 calibration. Calibration for the first data center (Month 2) has started; current focus is consolidating historical data and coordinating with BMS/PMS vendors to keep Digital Twin calibration on track.</span></div>
       </div>
-      <a class="panel-link" style="margin:2px 0 0;flex-shrink:0;" onclick="showToast('Selena Program Brief','The full AI-generated brief is a preview feature — not wired up yet.')"><span data-i18n-en="View full brief" data-i18n-zh="查看完整简报">View full brief</span> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></a>
+      <a class="panel-link" id="dyInsightLink" hidden style="margin:2px 0 0;flex-shrink:0;" onclick="openInsight('dayone')"><span data-i18n-en="View full brief" data-i18n-zh="查看完整简报">View full brief</span> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></a>
     </div>
 
     <div class="row2">
@@ -2383,7 +2463,7 @@ function goPage(id){
   if(id==='meetings') renderMeetingsPage();
   // The portfolio spans every client; the remaining tabs are the DayOne NTPE project view.
   const sel = document.getElementById('projSelLabel');
-  const ALL_SCOPE = ['portfolio','todo','history','users'];
+  const ALL_SCOPE = ['portfolio','todo','history','users','insight'];
   if(sel) sel.textContent = ALL_SCOPE.includes(id)
     ? (LANG==='zh' ? `全部项目(${typeof PF_PROJECTS!=='undefined'?PF_PROJECTS.length:''})` : `All projects (${typeof PF_PROJECTS!=='undefined'?PF_PROJECTS.length:''})`)
     : 'DayOne NTP-E';
@@ -2395,6 +2475,7 @@ function goPage(id){
   if(id==='portfolio' && typeof renderPortfolio==='function') renderPortfolio();
   if((id==='todo' || id==='history') && typeof pmcRefresh==='function') pmcRefresh();
   if(id==='users' && typeof uaLoad==='function') uaLoad();
+  if(id==='insight' && typeof renderInsight==='function') (INS.data ? renderInsight() : loadInsight());
   if(typeof hideSrcTip==='function') hideSrcTip(true);
   if(!ALL_SCOPE.includes(id) && typeof applyDataSources==='function') applyDataSources();
 }
@@ -4190,6 +4271,7 @@ function renderPortfolio(){
 
   const briefBanner = document.getElementById('pfBrief').closest('.banner'); if(briefBanner) briefBanner.hidden = !PF_TEXT.brief;
   document.getElementById('pfBrief').textContent = L(PF_TEXT.brief);
+  insightLinks();
 
   /* project cards */
   const sorted = PF_PROJECTS.slice().sort((a,b)=>PF_HEALTH[a.health].rank-PF_HEALTH[b.health].rank);
@@ -4498,6 +4580,129 @@ function fmtDT(iso){
   return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute}`;
 }
 
+
+/* ===================== DELIVERY HEALTH ===================== */
+const INS = { data:null, proj:'all', flag:'all', from:'portfolio', busy:{} };
+const canInsight = () => !!(PMC.me && PMC.me.perms && PMC.me.perms.actions.includes('approve') && PMC.me.perms.projects.includes('*'));
+function insightLinks(){
+  const ok = canInsight();
+  ['pfInsightLink','dyInsightLink'].forEach(id=>{ const el = document.getElementById(id); if(el) el.hidden = !ok; });
+  const b = document.getElementById('pfInsightLink'); if(b && ok){ const ban = b.closest('.banner'); if(ban) ban.hidden = false; }
+}
+function openInsight(proj){
+  INS.from = activePageId() || 'portfolio';
+  INS.proj = proj || 'all'; INS.flag = 'all';
+  goPage('insight'); loadInsight();
+}
+async function loadInsight(){
+  const box = document.getElementById('inKpis'); if(!box) return;
+  try{ INS.data = await pmcApi('GET','/api/insight'); INS.error = null; }
+  catch(e){ INS.error = e.message; }
+  renderInsight();
+}
+const IN_FLAGS = {
+  overdue:['Overdue','已逾期'], stale:['No update 60+ days','60 天以上没更新'], blocked:['Blocked','Blocked'],
+  unassigned:['No owner','无负责人'], orphan:['In no project filter','不在任何项目过滤器'], nodue:['No due date','没有截止日期'],
+};
+function inTip(el){
+  const tip = document.getElementById('inTip');
+  el.addEventListener('mousemove', e=>{ tip.textContent = el.dataset.tip; tip.style.display='block';
+    tip.style.left = Math.min(e.clientX+12, innerWidth-tip.offsetWidth-8)+'px'; tip.style.top = (e.clientY+14)+'px'; });
+  el.addEventListener('mouseleave', ()=>{ tip.style.display='none'; });
+}
+function renderInsight(){
+  const d = INS.data, $ = id => document.getElementById(id);
+  if(!$('inKpis')) return;
+  if(!d){
+    $('inKpis').innerHTML = `<div class="in-empty">${esc(INS.error ? T('Could not load: ','无法加载：')+INS.error : T('Loading…','加载中…'))}</div>`;
+    ['inDates','inIdle','inLoad','inGaps','inFindings','inProj','inFlagChips','inDatesLegend','inIdleLegend','inAsOf'].forEach(i=>{ if($(i)) $(i).innerHTML=''; });
+    return;
+  }
+  const t = d.totals;
+  if(!t.open){
+    $('inAsOf').textContent = T('No open-ticket data yet: it appears after the next Jira sync (nightly, or "Sync now").','还没有在途工单数据：下一次 Jira 同步（每晚，或点「立即同步」）之后出现。');
+  } else {
+    $('inAsOf').innerHTML = `<span>${T('Jira, synced','Jira 同步于')} <b style="color:var(--text)">${esc(fmtDT(d.syncedAt))}</b> · ${t.open} ${T('open client tickets, Backlog included','个在途客户工单（含 Backlog）')}</span>`;
+  }
+  // project filter
+  const projs = d.projects;
+  $('inProj').innerHTML = [['all',T('All projects','全部项目')]].concat(projs.map(p=>[p.id,p.label]))
+    .map(([id,l])=>`<span class="in-chip ${INS.proj===id?'on':''}" data-p="${esc(id)}">${esc(l)}</span>`).join('');
+  $('inProj').querySelectorAll('[data-p]').forEach(el=>el.onclick=()=>{ INS.proj = el.dataset.p; renderInsight(); });
+  const inProj = f => INS.proj==='all' || (f.proj||('client:'+f.client))===INS.proj;
+
+  // KPIs
+  const pct = (a,b) => b ? Math.round(a/b*100) : 0;
+  const top = d.owners[0];
+  const kpi = (color,label,value,sub) => `<div class="stat-card"><div class="stat-top"><div class="stat-label">${esc(label)}</div></div><div class="stat-value" style="color:var(--${color})">${value}</div><div class="stat-sub">${esc(sub)}</div></div>`;
+  $('inKpis').innerHTML = [
+    kpi('text', T('Open client tickets','在途客户工单'), t.open, T(`${projs.length} projects`,`${projs.length} 个项目`)),
+    kpi('red', T('Overdue','已逾期'), t.overdue, T(`of ${t.dated} with a due date`,`设了截止日期的 ${t.dated} 张中`)),
+    kpi('orange', T('No due date','没有截止日期'), `${pct(t.nodue,t.open)}%`, T(`${t.nodue} tickets`,`${t.nodue} 张`)),
+    kpi('orange', T(`No update ${d.staleDays}+ days`,`${d.staleDays} 天以上没更新`), t.stale, T(`${pct(t.stale,t.open)}% of open`,`占 ${pct(t.stale,t.open)}%`)),
+    kpi('red', T('Blocked','Blocked'), t.blocked, T(`${t.unassigned} with no owner`,`另有 ${t.unassigned} 张无负责人`)),
+    kpi(top && top.heavy ? 'red' : 'text', T('Most on one person','单人最多'), top ? `${Math.round(top.share*100)}%` : '—', top ? `${top.name} · ${top.count} ${T('tickets','张')}` : ''),
+  ].join('');
+
+  // 1. dates: overdue / no due / on track, per project (status colours, labelled)
+  const C = { overdue:'var(--red)', nodue:'var(--orange)', ontrack:'var(--green)' };
+  const DL = { overdue:T('Overdue','已逾期'), nodue:T('No due date','没有截止日期'), ontrack:T('Due date ahead','未到期') };
+  $('inDatesLegend').innerHTML = Object.keys(C).map(k=>`<span><i style="background:${C[k]}"></i>${DL[k]}</span>`).join('');
+  const max = Math.max(1, ...projs.map(p=>p.open));
+  const seg = (n,color,tip) => n ? `<div class="in-seg" style="flex:0 0 calc(${n/max*100}% - 2px);background:${color}" data-tip="${esc(tip)}"></div>` : '';
+  $('inDates').innerHTML = projs.map(p=>`<div class="in-row"><div class="in-lab" title="${esc(p.label)}">${esc(p.label)}</div><div class="in-track">${
+    ['overdue','nodue','ontrack'].map(k=>seg(p[k],C[k],`${p.label} · ${DL[k]}: ${p[k]} / ${p.open}`)).join('')}</div><div class="in-num">${p.open}</div></div>`).join('');
+
+  // 2. idle: one hue, light → strong as tickets go quiet
+  const IB = [['< 30',.28],['30–59',.5],['60–89',.75],['90+',1]];
+  $('inIdleLegend').innerHTML = IB.map(([l,o])=>`<span><i style="background:var(--purple);opacity:${o}"></i>${l} ${T('days','天')}</span>`).join('');
+  $('inIdle').innerHTML = projs.map(p=>`<div class="in-row"><div class="in-lab" title="${esc(p.label)}">${esc(p.label)}</div><div class="in-track">${
+    p.idle.map((n,i)=>seg(n,`rgba(139,123,255,${IB[i][1]})`,`${p.label} · ${IB[i][0]} ${T('days','天')}: ${n} / ${p.open}`)).join('')}</div><div class="in-num">${p.idle[2]+p.idle[3]}</div></div>`).join('')
+    + `<div class="in-empty" style="text-align:right">${T('right: tickets 60+ days without an update','右侧数字：60 天以上没更新的工单数')}</div>`;
+
+  // 3. load per person
+  const lmax = Math.max(1, ...d.owners.map(o=>o.count));
+  $('inLoad').innerHTML = d.owners.slice(0,10).map(o=>`<div class="in-row"><div class="in-lab">${esc(o.name)}</div><div class="in-track"><div class="in-bar ${o.heavy?'heavy':''}" style="width:${o.count/lmax*100}%" data-tip="${esc(`${o.name} · ${o.count} ${T('tickets','张')} (${Math.round(o.share*100)}%) · ${o.projects.length} ${T('projects','个项目')} · ${o.overdue} ${T('overdue','张逾期')}\n${o.projects.join(', ')}`)}"></div></div><div class="in-num">${o.count}</div></div>`).join('')
+    + (top && top.heavy ? `<div class="in-empty">⚠ ${esc(T(`${top.name} holds ${Math.round(top.share*100)}% of open client tickets across ${top.projects.length} projects: one absence stalls them all.`,`${top.name} 一人负责 ${Math.round(top.share*100)}% 的在途客户工单，跨 ${top.projects.length} 个项目，一人缺席就会全部停摆。`))}</div>` : '')
+    + (t.unassigned ? `<div class="in-empty">${t.unassigned} ${T('tickets have no owner','张工单没有负责人')}</div>` : '');
+
+  // 4. gaps
+  const gaps = d.gaps.filter(g=>INS.proj==='all' || g.proj===INS.proj);
+  $('inGaps').innerHTML = gaps.length ? gaps.map(g=>`<div class="in-meet"><b>${esc(g.project)}</b> · ${g.meeting.url?`<a href="${esc(g.meeting.url)}" target="_blank" rel="noopener" style="color:var(--cyan)">${esc(g.meeting.title)}</a>`:esc(g.meeting.title)} · ${esc(g.meeting.date)}</div>`
+      + (g.items.length ? g.items.map(it=>`<div class="in-gap"><h4>${esc(it.title)}</h4><p>${esc(it.why)}</p>${it.evidence?`<q>${esc(it.evidence)}</q>`:''}
+        <p>${it.owner?`${T('Owner','负责人')} <b>${esc(it.owner)}</b> · `:''}${it.due?`${T('Due','截止')} ${esc(it.due)}`:T('No date stated','会上没有说日期')}</p>
+        <button class="in-btn" data-gap="${esc(g.proj)}|${esc(it.id)}" ${it.queued && it.queued!=='rejected'?'disabled':''}>${
+          it.queued==='approved'?T('In Jira','已写入 Jira'):it.queued && it.queued!=='rejected'?T('Waiting for approval','待审批'):T('Add as a to-do','加入会议待办')}</button></div>`).join('')
+        : `<div class="in-empty">${T('Jira covers everything this meeting committed to.','这次会议承诺的事 Jira 都已覆盖。')}</div>`)).join('')
+    : `<div class="in-empty">${T('Appears after the next meeting about a client project is analysed.','下一场客户项目会议分析完成后出现。')}</div>`;
+  $('inGaps').querySelectorAll('[data-gap]').forEach(b=>b.onclick=async()=>{
+    const [project,id] = b.dataset.gap.split('|'); b.disabled = true;
+    try{ await pmcApi('POST','/api/insight/gap',{project,id}); showToast(T('Added to Meeting To-dos','已加入会议待办'), T('It becomes a Jira task once approved.','审批后会在 Jira 新建任务。')); await loadInsight(); pmcRefresh(); }
+    catch(e){ b.disabled = false; showToast(T('Could not add','添加失败'), e.message); }
+  });
+
+  // 5. findings
+  const fs = d.findings.filter(inProj);
+  const counts = {}; fs.forEach(f=>f.flags.forEach(x=>counts[x]=(counts[x]||0)+1));
+  $('inFlagChips').innerHTML = [['all',T('All','全部'),fs.length]].concat(Object.keys(IN_FLAGS).filter(k=>counts[k]).map(k=>[k,T(...IN_FLAGS[k]),counts[k]]))
+    .map(([k,l,n])=>`<span class="in-chip ${INS.flag===k?'on':''}" data-f="${k}">${esc(l)} ${n}</span>`).join('');
+  $('inFlagChips').querySelectorAll('[data-f]').forEach(el=>el.onclick=()=>{ INS.flag = el.dataset.f; renderInsight(); });
+  const rows = fs.filter(f=>INS.flag==='all' || f.flags.includes(INS.flag));
+  $('inFindings').innerHTML = rows.length ? `<table class="in-table"><thead><tr><th>${T('Ticket','工单')}</th><th>${T('Project','项目')}</th><th>${T('Owner','负责人')}</th><th>${T('Issue','问题')}</th><th>${T('Last update','上次更新')}</th><th>${T('Due','截止')}</th><th></th></tr></thead><tbody>${
+    rows.map(f=>`<tr><td><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.key)}</a><div style="color:var(--text-dim);margin-top:2px">${esc(f.title)}</div></td>
+      <td>${esc(f.project)}</td><td>${f.owner?esc(f.owner):`<span style="color:var(--text-dimmer)">—</span>`}</td>
+      <td>${f.flags.map(x=>`<span class="in-flag ${x}">${esc(T(...IN_FLAGS[x]))}${x==='overdue'?` ${f.late}${T('d','天')}`:''}</span>`).join('')}</td>
+      <td class="n">${f.idle!=null?`${f.idle} ${T('days ago','天前')}`:'—'}</td><td class="n">${esc(f.due||'—')}</td>
+      <td><button class="in-btn" data-remind="${esc(f.key)}" ${f.queued?'disabled':''}>${f.queued?T('Waiting for approval','待审批'):f.owner?T('Remind owner','提醒负责人'):T('Ask the team','提醒团队')}</button></td></tr>`).join('')
+  }</tbody></table>` : `<div class="in-empty">${T('Nothing to chase here.','这里没有需要跟进的工单。')}</div>`;
+  $('inFindings').querySelectorAll('[data-remind]').forEach(b=>b.onclick=async()=>{
+    b.disabled = true;
+    try{ await pmcApi('POST','/api/insight/remind',{key:b.dataset.remind}); showToast(T('Added to Meeting To-dos','已加入会议待办'), T('Once approved, a Jira comment @mentions the owner.','审批后会在 Jira 评论并 @ 负责人。')); await loadInsight(); pmcRefresh(); }
+    catch(e){ b.disabled = false; showToast(T('Could not add','添加失败'), e.message); }
+  });
+  document.querySelectorAll('#page-insight [data-tip]').forEach(inTip);
+}
+
 async function pmcRefresh(){
   try{ PMC.health = await pmcApi('GET','/api/health'); PMC.error = null; }
   catch(e){ PMC.health = null; PMC.error = T(`Cannot reach the PM Copilot agent at ${PMC.url}`, `无法连接 PM Copilot agent(${PMC.url})`); }
@@ -4510,6 +4715,7 @@ async function pmcRefresh(){
         me.perms.pages.includes('history') ? pmcApi('GET','/api/audit') : {audit:[]}]);
       PMC.me = me; PMC.suggestions = sg.suggestions; PMC.meetings = mt.meetings; PMC.audit = au.audit;
       if (typeof TASKS!=='undefined' && TASKS.length) renderLunaQueue();
+      insightLinks();
     }catch(e){
       if(e.status===401) return authSignOut(true);
       PMC.error = e.message;
@@ -4784,6 +4990,7 @@ let AUTH_READY = false, PF_SCOPED = false;
 function pageAllowed(id){
   if(!PMC.me) return false;
   const p = PMC.me.perms;
+  if(id==='insight') return canInsight();
   if(!p.pages.includes(id)) return false;
   if(DAYONE_PAGES.includes(id) && !(p.projects.includes('*') || p.projects.includes('dayone'))) return false;
   return true;
