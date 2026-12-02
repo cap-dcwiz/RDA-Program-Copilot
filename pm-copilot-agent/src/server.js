@@ -16,6 +16,8 @@
    GET  /api/meetings, /api/meetings/:id    page: history
    GET  /api/audit                          page: history
    POST /api/suggestions/:id/approve|reject|edit     action: approve
+   GET  /api/teams/members                  people in the registered Teams chat  action: approve
+   POST /api/teams/nudge {to,id,item,reason} Luna @mentions them in that chat     action: approve
    GET  /api/insight                        delivery health + meeting-vs-Jira gaps   approve + every project
    POST /api/insight/remind {key}           a finding → pending comment to-do        approve + every project
    POST /api/insight/gap {project, id}      a gap → pending new-ticket to-do         approve + every project
@@ -47,6 +49,7 @@ const plan = require('./plan');
 const jirasync = require('./jirasync');
 const projects = require('./projects');
 const feed = require('./programfeed');
+const teams = require('./teams');
 const insight = require('./insight');
 
 const DASHBOARD = path.join(cfg.ROOT, '..', 'docs', 'DayOne_NTPE_Program_Kanban_EN.html');
@@ -103,7 +106,7 @@ async function route(req, res, user) {
     const db = store.load();
     return send(res, 200, { ok: true, model: cfg.anthropic.model, claude: !!cfg.anthropic.apiKey, granola: granola.configured(),
       signIn: { provider: cfg.productCenter.label, url: cfg.productCenter.url },
-      jiraCredentials: jira.hasCreds(), jiraDryRun: jira.dryRun(),
+      jiraCredentials: jira.hasCreds(), jiraDryRun: jira.dryRun(), teams: { configured: teams.configured(), registered: teams.registered() },
       // The sign-in screen reads this before anyone has signed in, so it stays public — but only
       // for operational status. The client roster is not status: on a public URL it is a list of
       // who we work for, readable by anyone who knows the path. whoIs() gives null without a token.
@@ -149,6 +152,11 @@ async function route(req, res, user) {
       asks: all.asks.filter(a => wide || sees(a.proj)), events: all.events.filter(e => wide || sees(e.proj)), text: wide ? all.text : {} });
   }
 
+  if (req.method === 'GET' && p === '/api/teams/members') {
+    action(user, 'approve');
+    const ready = teams.configured() && teams.registered();
+    return send(res, 200, { ready, members: ready ? (await teams.members()).map(({ id, name, email }) => ({ id, name, email })) : [] });
+  }
   if (req.method === 'GET' && p === '/api/insight') {
     insightUser(user);
     const h = insight.compute(jirasync.readOpen());
@@ -219,6 +227,13 @@ async function route(req, res, user) {
   if (req.method !== 'POST') throw err(404, 'Not found');
   const body = await readBody(req);
 
+  if (p === '/api/teams/nudge') {
+    action(user, 'approve');
+    if (body.project && !P.canSeeProject(user.perms, String(body.project))) throw err(404, 'Project not found');
+    const r = await teams.nudge({ to: String(body.to || ''), id: String(body.id || ''), item: String(body.item || ''), reason: String(body.reason || ''), by: user.name });
+    store.audit(user.name, 'teams-nudge', String(body.id || ''), `@${r.to}: ${String(body.item || '').slice(0, 120)}`); store.save();
+    return send(res, 200, r);
+  }
   if (p === '/api/insight/remind') {
     insightUser(user);
     const f = insight.compute(jirasync.readOpen()).findings.find(x => x.key === body.key);
@@ -308,6 +323,16 @@ async function route(req, res, user) {
 const server = http.createServer(async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  // Teams (Bot Framework) calls in with its own signed token, not a dashboard session: handled
+  // before whoIs() so that token is never sent to Product Center. Unknown or unverified → 401.
+  if (req.method === 'POST' && /\/api\/teams\/messages\/?$/.test(new URL(req.url, 'http://x').pathname)) {
+    try {
+      const activity = await readBody(req);
+      await teams.verify(req.headers.authorization, activity);
+      await teams.handle(activity, { decide: agent.decide, store, permsFor: auth.permsForEmail, canSee: P.canSeeProject });
+      res.writeHead(200); return res.end();
+    } catch (e) { if (e.status !== 401) console.error('[teams]', e); return send(res, e.status === 401 ? 401 : 500, { error: e.status === 401 ? 'Unauthorized' : 'Teams handler failed' }); }
+  }
   try { await route(req, res, await auth.whoIs(req)); }
   catch (e) { if (!e.status) console.error(e); if (!res.headersSent) send(res, e.status || 500, { error: e.message }); }
 });
