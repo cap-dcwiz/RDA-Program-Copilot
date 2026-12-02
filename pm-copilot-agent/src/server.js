@@ -18,6 +18,9 @@
    POST /api/suggestions/:id/approve|reject|edit     action: approve
    GET  /api/teams/members                  people in the registered Teams chat  action: approve
    POST /api/teams/nudge {to,id,item,reason} Luna @mentions them in that chat     action: approve
+   GET  /api/insight                        delivery health + meeting-vs-Jira gaps   approve + every project
+   POST /api/insight/remind {key}           a finding → pending comment to-do        approve + every project
+   POST /api/insight/gap {project, id}      a gap → pending new-ticket to-do         approve + every project
    POST /api/sync, /api/meetings/import, /api/meetings/:id/reanalyse   action: ingest
    GET  /api/program/:project               the project's plan data (phases, tasks, dependencies)
    GET  /api/plan/:project                  plan edits (Gantt) for a project the user may see
@@ -47,6 +50,7 @@ const jirasync = require('./jirasync');
 const projects = require('./projects');
 const feed = require('./programfeed');
 const teams = require('./teams');
+const insight = require('./insight');
 
 const DASHBOARD = path.join(cfg.ROOT, '..', 'docs', 'DayOne_NTPE_Program_Kanban_EN.html');
 const err = (status, message) => Object.assign(new Error(message), { status });
@@ -67,6 +71,10 @@ const readBody = (req) => new Promise((resolve, reject) => {
 const signedIn = (u) => { if (!u) throw err(401, 'Please sign in'); };
 const page = (u, id) => { signedIn(u); if (!u.perms.pages.includes(id)) throw err(403, 'Your role does not include this page'); };
 const action = (u, id) => { signedIn(u); if (!u.perms.actions.includes(id)) throw err(403, 'Your role does not allow this'); };
+/* Delivery health names people and their load and spans every client: approvers who see every
+   project only. A client role never has 'approve'. */
+const insightUser = (u) => { signedIn(u); if (!(u.perms.actions.includes('approve') && u.perms.projects.includes('*'))) throw err(403, 'Delivery health is for approvers who see every project'); };
+const INSIGHT_MEETING = (s) => ({ id: null, title: 'Delivery health check', date: s.createdAt, url: null });
 const seesMeeting = (u, m) => u.perms.projects.includes('*') || (m.projects || []).some(p => P.canSeeProject(u.perms, p));
 
 /* Simple login throttle: 8 failures per username+IP per 15 minutes. */
@@ -149,12 +157,23 @@ async function route(req, res, user) {
     const ready = teams.configured() && teams.registered();
     return send(res, 200, { ready, members: ready ? (await teams.members()).map(({ id, name, email }) => ({ id, name, email })) : [] });
   }
+  if (req.method === 'GET' && p === '/api/insight') {
+    insightUser(user);
+    const h = insight.compute(jirasync.readOpen());
+    const pending = db.suggestions.filter(s => s.source === 'insight' && ['pending', 'applying'].includes(s.status));
+    for (const f of h.findings) { const q = pending.find(s => s.jiraKey === f.key); if (q) f.queued = q.id; }
+    const g = insight.gaps();
+    const gaps = Object.entries(g).map(([proj, v]) => ({ proj, project: (projects.byId(proj) || {}).label || proj, meeting: v.meeting, at: v.at,
+      items: v.items.map(it => ({ ...it, queued: it.sugId && (db.suggestions.find(s => s.id === it.sugId) || {}).status || null })) }))
+      .sort((a, b) => String(b.meeting.date).localeCompare(String(a.meeting.date)));
+    return send(res, 200, { ...h, gaps });
+  }
 
   if (req.method === 'GET' && p === '/api/suggestions') {
     page(user, 'todo');
     const st = url.searchParams.get('status');
     const list = db.suggestions.filter(s => (!st || s.status === st) && P.canSeeProject(user.perms, s.project)).map(s => {
-      const mt = db.meetings.find(x => x.id === s.meetingId) || {};
+      const mt = db.meetings.find(x => x.id === s.meetingId) || (s.source === 'insight' ? INSIGHT_MEETING(s) : {});
       return { ...s, meeting: { id: mt.id, title: mt.title, date: mt.date, url: mt.url } };
     }).sort((a, b) => String(b.meeting.date).localeCompare(String(a.meeting.date)));
     return send(res, 200, { suggestions: list, jiraDryRun: jira.dryRun() });
@@ -214,6 +233,25 @@ async function route(req, res, user) {
     const r = await teams.nudge({ to: String(body.to || ''), id: String(body.id || ''), item: String(body.item || ''), reason: String(body.reason || ''), by: user.name });
     store.audit(user.name, 'teams-nudge', String(body.id || ''), `@${r.to}: ${String(body.item || '').slice(0, 120)}`); store.save();
     return send(res, 200, r);
+  }
+  if (p === '/api/insight/remind') {
+    insightUser(user);
+    const f = insight.compute(jirasync.readOpen()).findings.find(x => x.key === body.key);
+    if (!f) throw err(404, 'No such finding: the ticket is not open, or nothing is wrong with it');
+    const dup = db.suggestions.find(s => s.source === 'insight' && s.jiraKey === f.key && ['pending', 'applying'].includes(s.status));
+    if (dup) return send(res, 200, { suggestion: dup, existing: true });
+    const s = { id: store.id('sug'), meetingId: null, status: 'pending', createdAt: new Date().toISOString(), createdBy: user.name, ...insight.reminder(f) };
+    db.suggestions.push(s); store.audit(user.name, 'insight-remind', s.id, `${f.key}: ${f.flags.join(', ')}`); store.save();
+    return send(res, 200, { suggestion: s });
+  }
+  if (p === '/api/insight/gap') {
+    insightUser(user);
+    const g = insight.gapSuggestion(String(body.project || ''), String(body.id || ''));
+    if (!g) throw err(404, 'No such gap');
+    if (g.gap.sugId) { const prev = db.suggestions.find(s => s.id === g.gap.sugId); if (prev && prev.status !== 'rejected') return send(res, 200, { suggestion: prev, existing: true }); }
+    const s = { id: store.id('sug'), meetingId: g.meeting.id, status: 'pending', createdAt: new Date().toISOString(), createdBy: user.name, ...g.suggestion };
+    db.suggestions.push(s); insight.markQueued(body.project, body.id, s.id); store.audit(user.name, 'insight-gap', s.id, `${body.project}: ${s.title}`); store.save();
+    return send(res, 200, { suggestion: s });
   }
 
   if (p.startsWith('/api/admin/')) {

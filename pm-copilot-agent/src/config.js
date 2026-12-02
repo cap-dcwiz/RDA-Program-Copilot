@@ -74,6 +74,9 @@ module.exports = {
     // (= 00:00 Tue–Sat). JIRA_SYNC=off disables it; the "Sync now" button still works.
     sync: env('JIRA_SYNC', 'on') !== 'off',
     syncTz: env('JIRA_SYNC_TZ_OFFSET', '+08:00'),
+    // Delivery health (insight.js): every open client ticket, Backlog included, so overdue and
+    // forgotten tickets show. The Portfolio query above leaves Backlog out on purpose.
+    openJql: env('JIRA_OPEN_JQL', 'project = BA AND "client[dropdown]" is not EMPTY AND "client[dropdown]" != RDA AND statusCategory != Done ORDER BY key ASC'),
     dayoneJql: env('DAYONE_JQL', 'project = BA AND (parent = BA-2380 OR summary ~ "DayOne-NTPE") ORDER BY key ASC'),
   },
   CLIENT_OPTIONS,
