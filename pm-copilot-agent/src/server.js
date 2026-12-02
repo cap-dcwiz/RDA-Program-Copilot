@@ -53,6 +53,7 @@ const teams = require('./teams');
 const insight = require('./insight');
 
 const DASHBOARD = path.join(cfg.ROOT, '..', 'docs', 'DayOne_NTPE_Program_Kanban_EN.html');
+const nudgeLog = new Map();   // user name -> timestamps of recent Luna reminders
 const err = (status, message) => Object.assign(new Error(message), { status });
 
 function cors(req, res) {
@@ -229,9 +230,23 @@ async function route(req, res, user) {
 
   if (p === '/api/teams/nudge') {
     action(user, 'approve');
-    if (body.project && !P.canSeeProject(user.perms, String(body.project))) throw err(404, 'Project not found');
-    const r = await teams.nudge({ to: String(body.to || ''), id: String(body.id || ''), item: String(body.item || ''), reason: String(body.reason || ''), by: user.name });
-    store.audit(user.name, 'teams-nudge', String(body.id || ''), `@${r.to}: ${String(body.item || '').slice(0, 120)}`); store.save();
+    // Luna speaks in a chat the client may be in, so nothing here is taken on trust: the project is
+    // required and must be visible to the caller, the item must be one that exists in that project,
+    // and the free text is cleaned and capped before it is put in a message.
+    const project = String(body.project || '');
+    if (!project || !P.canSeeProject(user.perms, project)) throw err(404, 'Project not found');
+    const id = String(body.id || '').trim();
+    const known = new Set(['New', '新建']);
+    for (const t of feed.currentTasks(project)) { known.add(String(t.id)); if (t.jira) known.add(String(t.jira)); }
+    for (const x of db.suggestions) if (x.status === 'pending' && (x.project === project || (x.projects || []).includes(project)) && x.jiraKey) known.add(String(x.jiraKey));
+    if (!known.has(id)) throw err(404, 'No such item in that project');
+    const now = Date.now(), recent = (nudgeLog.get(user.name) || []).filter(t => now - t < 60000);
+    if (recent.length >= 10) throw err(429, 'Too many reminders in a minute: wait a little');
+    nudgeLog.set(user.name, [...recent, now]);
+    const clean = (v, n) => String(v || '').replace(/https?:\/\/\S+/gi, '').replace(/[<>\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+    const item = clean(body.item, 160), reason = clean(body.reason, 120);
+    const r = await teams.nudge({ to: String(body.to || ''), id, item, reason, by: user.name });
+    store.audit(user.name, 'teams-nudge', id, `@${r.to}: ${item.slice(0, 120)}`); store.save();
     return send(res, 200, r);
   }
   if (p === '/api/insight/remind') {
