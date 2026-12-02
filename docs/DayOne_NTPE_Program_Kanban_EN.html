@@ -904,13 +904,14 @@ body.gated{padding-left:0;}
 .intro-fig .f-step circle{fill:var(--panel2);stroke:var(--border2);stroke-width:1.5;}
 .intro-fig .f-step-key circle{fill:var(--purple-bg);stroke:var(--purple);stroke-width:2;}
 .intro-note{margin:10px 2px 0;color:var(--text-dimmer);font-size:13px;}
-.intro-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-@media (max-width:760px){.intro-roles{grid-template-columns:1fr;}}
-.intro-role{border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);padding:16px 18px;border-top:3px solid var(--purple);}
-.intro-role.r-team{border-top-color:var(--cyan);}.intro-role.r-client{border-top-color:var(--green);}.intro-role.r-admin{border-top-color:var(--orange);}
-.intro-role h3{margin:0 0 4px;font-size:16px;}
-.intro-role .r-sees{margin:0 0 10px;color:var(--text-dim);font-size:13.5px;}
-.intro-role ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13.5px;line-height:1.55;}
+.intro-fig .sw-bg{fill:var(--panel);}.intro-fig .l-sys .sw-bg,.intro-fig .l-client .sw-bg{fill:var(--panel2);}
+.intro-fig .sw-lab{fill:rgba(255,255,255,.025);}.intro-fig .sw-bar{fill:var(--purple);}
+.intro-fig .l-sys .sw-bar{fill:var(--text-dimmer);}.intro-fig .l-team .sw-bar{fill:var(--cyan);}.intro-fig .l-client .sw-bar{fill:var(--green);}.intro-fig .l-admin .sw-bar{fill:var(--orange);}
+.intro-fig .sw-div{stroke:var(--border);stroke-dasharray:3 5;}
+.intro-fig .sw-name{font-size:14px;font-weight:700;}.intro-fig .sw-sub{font-size:11.5px;fill:var(--text-dim);}
+.intro-fig .sw-box rect{fill:var(--panel3);stroke:var(--border2);stroke-width:1.2;}
+.intro-fig .sw-key rect{fill:var(--purple-bg);stroke:var(--purple);stroke-width:2;}
+.intro-fig .sw-h{font-size:13.5px;font-weight:700;}.intro-fig .sw-s{font-size:11.5px;fill:var(--text-dim);}
 .intro-foot{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:14px 16px;background:linear-gradient(transparent,var(--bg) 35%);}
 .intro-skip{display:flex;align-items:center;gap:6px;color:var(--text-dim);font-size:13px;cursor:pointer;}
 .intro-go{border:0;border-radius:10px;padding:12px 22px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,var(--purple2),#8b5cf6);box-shadow:0 8px 28px rgba(109,94,248,.35);}
@@ -1015,7 +1016,7 @@ body.gated{padding-left:0;}
           <text x="400" y="168" class="f-s" data-i18n-en="or reject with a reason" data-i18n-zh="或填写原因驳回">or reject with a reason</text></g>
         <g class="f-step"><circle cx="560" cy="70" r="30"/><text x="560" y="77" class="f-n">4</text>
           <text x="560" y="128" class="f-h" data-i18n-en="Written back" data-i18n-zh="写回">Written back</text>
-          <text x="560" y="150" class="f-s" data-i18n-en="Jira comment @owner," data-i18n-zh="Jira 评论并 @ 负责人，">Jira comment @owner,</text>
+          <text x="560" y="150" class="f-s" data-i18n-en="comments @owner," data-i18n-zh="Jira 评论并 @ 负责人，">comments @owner,</text>
           <text x="560" y="168" class="f-s" data-i18n-en="or the plan updates" data-i18n-zh="或计划更新">or the plan updates</text></g>
         <g class="f-step"><circle cx="720" cy="70" r="30"/><text x="720" y="77" class="f-n">5</text>
           <text x="720" y="128" class="f-h" data-i18n-en="Dashboards update" data-i18n-zh="看板重算">Dashboards update</text>
@@ -1036,45 +1037,86 @@ body.gated{padding-left:0;}
       <p class="intro-note" data-i18n-en="Rejected items stay on record with their reason. Approving locks the item first, so a double click never writes to Jira twice." data-i18n-zh="被驳回的事项会连同原因保留记录。点批准后会先锁定该事项再发送，不会重复写入 Jira。">Rejected items stay on record with their reason. Approving locks the item first, so a double click never writes to Jira twice.</p>
     </section>
 
-    <!-- 3. Roles -->
+    <!-- 3. Roles: swimlane -->
     <section class="intro-sec">
       <h2><span class="intro-num">3</span><span data-i18n-en="Who uses it, and how" data-i18n-zh="各角色如何使用">Who uses it, and how</span></h2>
-      <div class="intro-roles">
-        <article class="intro-role r-pm">
-          <h3 data-i18n-en="Delivery manager · approver" data-i18n-zh="交付经理 · 审批人">Delivery manager · approver</h3>
-          <p class="r-sees" data-i18n-en="Sees every project. May approve into Jira and edit the plan." data-i18n-zh="看得到所有项目，可以批准写入 Jira、编辑计划。">Sees every project. May approve into Jira and edit the plan.</p>
-          <ol>
-            <li data-i18n-en="Daily: Meeting To-dos → approve, edit or reject each Jira update." data-i18n-zh="每天：会议待办 → 逐条批准、编辑或驳回 Jira 更新。">Daily: Meeting To-dos → approve, edit or reject each Jira update.</li>
-            <li data-i18n-en="After each project meeting: Meetings → review the plan changes it proposed." data-i18n-zh="每次项目会后：会议页 → 审核计划变更提案。">After each project meeting: Meetings → review the plan changes it proposed.</li>
-            <li data-i18n-en="Weekly: Luna Queue → chase what is overdue or has gone quiet." data-i18n-zh="每周：Luna 队列 → 跟进逾期和久无更新的事项。">Weekly: Luna Queue → chase what is overdue or has gone quiet.</li>
-          </ol>
-        </article>
-        <article class="intro-role r-team">
-          <h3 data-i18n-en="RDA team member" data-i18n-zh="RDA 团队成员">RDA team member</h3>
-          <p class="r-sees" data-i18n-en="Sees every project. Brings meetings in; does not approve." data-i18n-zh="看得到所有项目，可以导入会议，不能审批。">Sees every project. Brings meetings in; does not approve.</p>
-          <ol>
-            <li data-i18n-en="After a meeting: Sync now, or Import meeting for notes taken elsewhere." data-i18n-zh="会后：点「立即同步」；不在 Granola 的纪要用「导入会议」。">After a meeting: Sync now, or Import meeting for notes taken elsewhere.</li>
-            <li data-i18n-en="Check Overview, Blocker Impact and Roadmap for what you own." data-i18n-zh="在总览、阻塞影响图、路线图里查看自己负责的事项。">Check Overview, Blocker Impact and Roadmap for what you own.</li>
-            <li data-i18n-en="Update status in Jira: the dashboard picks it up overnight." data-i18n-zh="在 Jira 更新状态，看板每晚自动同步。">Update status in Jira: the dashboard picks it up overnight.</li>
-          </ol>
-        </article>
-        <article class="intro-role r-client">
-          <h3 data-i18n-en="Client" data-i18n-zh="客户">Client</h3>
-          <p class="r-sees" data-i18n-en="Sees only their own project, read-only." data-i18n-zh="只看得到自己的项目，只读。">Sees only their own project, read-only.</p>
-          <ol>
-            <li data-i18n-en="Overview: where the project stands, the brief and the next milestone." data-i18n-zh="总览：项目进展、简报和下一个里程碑。">Overview: where the project stands, the brief and the next milestone.</li>
-            <li data-i18n-en="Roadmap: the plan by month, with dates." data-i18n-zh="路线图：按月份的计划和日期。">Roadmap: the plan by month, with dates.</li>
-          </ol>
-        </article>
-        <article class="intro-role r-admin">
-          <h3 data-i18n-en="Administrator" data-i18n-zh="管理员">Administrator</h3>
-          <p class="r-sees" data-i18n-en="Decides who sees and does what." data-i18n-zh="决定谁能看什么、做什么。">Decides who sees and does what.</p>
-          <ol>
-            <li data-i18n-en="Roles &amp; Access: map Product Center roles or named people to dashboard roles." data-i18n-zh="角色与访问：把 Product Center 角色或具体的人对应到看板角色。">Roles &amp; Access: map Product Center roles or named people to dashboard roles.</li>
-            <li data-i18n-en="Each role sets its pages, actions and projects; changes apply at once." data-i18n-zh="每个角色可设定页面、操作和项目范围，修改立即生效。">Each role sets its pages, actions and projects; changes apply at once.</li>
-          </ol>
-        </article>
-      </div>
+      <div class="intro-fig"><svg viewBox="0 0 998 504" role="img" aria-labelledby="swimT">
+        <title id="swimT">Swimlane: what each role does as an item moves</title>
+        <g class="sw-lane l-pm"><rect x="0" y="40" width="998" height="92" class="sw-bg"/><rect x="0" y="40" width="128" height="92" class="sw-lab"/><rect x="0" y="40" width="4" height="92" class="sw-bar"/>
+        <text x="66" y="82" class="sw-name" data-i18n-en="Delivery mgr" data-i18n-zh="交付经理">Delivery mgr</text>
+        <text x="66" y="102" class="sw-sub" data-i18n-en="approver" data-i18n-zh="审批人">approver</text>
+        </g>
+        <g class="sw-lane l-sys"><rect x="0" y="132" width="998" height="92" class="sw-bg"/><rect x="0" y="132" width="128" height="92" class="sw-lab"/><rect x="0" y="132" width="4" height="92" class="sw-bar"/>
+        <text x="66" y="174" class="sw-name" data-i18n-en="Delivery Copilot" data-i18n-zh="Delivery Copilot">Delivery Copilot</text>
+        <text x="66" y="194" class="sw-sub" data-i18n-en="system · Luna" data-i18n-zh="系统 · Luna">system · Luna</text>
+        </g>
+        <g class="sw-lane l-team"><rect x="0" y="224" width="998" height="92" class="sw-bg"/><rect x="0" y="224" width="128" height="92" class="sw-lab"/><rect x="0" y="224" width="4" height="92" class="sw-bar"/>
+        <text x="66" y="266" class="sw-name" data-i18n-en="RDA team" data-i18n-zh="RDA 团队">RDA team</text>
+        <text x="66" y="286" class="sw-sub" data-i18n-en="member" data-i18n-zh="成员">member</text>
+        </g>
+        <g class="sw-lane l-client"><rect x="0" y="316" width="998" height="92" class="sw-bg"/><rect x="0" y="316" width="128" height="92" class="sw-lab"/><rect x="0" y="316" width="4" height="92" class="sw-bar"/>
+        <text x="66" y="358" class="sw-name" data-i18n-en="Client" data-i18n-zh="客户">Client</text>
+        <text x="66" y="378" class="sw-sub" data-i18n-en="read-only" data-i18n-zh="只读">read-only</text>
+        </g>
+        <g class="sw-lane l-admin"><rect x="0" y="408" width="998" height="92" class="sw-bg"/><rect x="0" y="408" width="128" height="92" class="sw-lab"/><rect x="0" y="408" width="4" height="92" class="sw-bar"/>
+        <text x="66" y="450" class="sw-name" data-i18n-en="Admin" data-i18n-zh="管理员">Admin</text>
+        <text x="66" y="470" class="sw-sub" data-i18n-en="access control" data-i18n-zh="权限配置">access control</text>
+        </g>
+        <text x="211" y="26" class="f-col" data-i18n-en="SET UP" data-i18n-zh="准备">SET UP</text>
+        <text x="354" y="26" class="f-col" data-i18n-en="MEET" data-i18n-zh="开会">MEET</text>
+        <path d="M283 40 V500" class="sw-div"/>
+        <text x="497" y="26" class="f-col" data-i18n-en="DRAFT" data-i18n-zh="AI 起草">DRAFT</text>
+        <path d="M426 40 V500" class="sw-div"/>
+        <text x="640" y="26" class="f-col" data-i18n-en="DECIDE" data-i18n-zh="审批">DECIDE</text>
+        <path d="M569 40 V500" class="sw-div"/>
+        <text x="783" y="26" class="f-col" data-i18n-en="WRITE BACK" data-i18n-zh="写回">WRITE BACK</text>
+        <path d="M712 40 V500" class="sw-div"/>
+        <text x="926" y="26" class="f-col" data-i18n-en="FOLLOW UP" data-i18n-zh="跟进与查看">FOLLOW UP</text>
+        <path d="M855 40 V500" class="sw-div"/>
+        <g class="sw-box"><rect x="149" y="422" width="124" height="64" rx="10"/>
+        <text x="211" y="448" class="sw-h" data-i18n-en="Set roles &amp; access" data-i18n-zh="配置角色与访问">Set roles &amp; access</text>
+        <text x="211" y="468" class="sw-s" data-i18n-en="pages, actions, scope" data-i18n-zh="页面 · 操作 · 项目范围">pages, actions, scope</text>
+        </g>
+        <g class="sw-box"><rect x="292" y="238" width="124" height="64" rx="10"/>
+        <text x="354" y="264" class="sw-h" data-i18n-en="Meet &amp; sync" data-i18n-zh="开会并同步">Meet &amp; sync</text>
+        <text x="354" y="284" class="sw-s" data-i18n-en="Sync now, or Import" data-i18n-zh="立即同步 或 导入会议">Sync now, or Import</text>
+        </g>
+        <g class="sw-box"><rect x="435" y="146" width="124" height="64" rx="10"/>
+        <text x="497" y="172" class="sw-h" data-i18n-en="AI drafts" data-i18n-zh="AI 起草">AI drafts</text>
+        <text x="497" y="192" class="sw-s" data-i18n-en="Jira + plan changes" data-i18n-zh="Jira 更新 · 计划提案">Jira + plan changes</text>
+        </g>
+        <g class="sw-box sw-key"><rect x="578" y="54" width="124" height="64" rx="10"/>
+        <text x="640" y="80" class="sw-h" data-i18n-en="Decide" data-i18n-zh="人工审批">Decide</text>
+        <text x="640" y="100" class="sw-s" data-i18n-en="approve · edit · reject" data-i18n-zh="批准 · 编辑 · 驳回">approve · edit · reject</text>
+        </g>
+        <g class="sw-box"><rect x="721" y="142" width="124" height="72" rx="10"/>
+        <text x="783" y="166" class="sw-h" data-i18n-en="Write back" data-i18n-zh="写回并重算">Write back</text>
+        <text x="783" y="186" class="sw-s" data-i18n-en="comments @owner," data-i18n-zh="Jira 评论 @负责人，">comments @owner,</text>
+        <text x="783" y="206" class="sw-s" data-i18n-en="new task, dashboards" data-i18n-zh="新任务 · 看板重算">new task, dashboards</text>
+        </g>
+        <g class="sw-box"><rect x="864" y="54" width="124" height="64" rx="10"/>
+        <text x="926" y="80" class="sw-h" data-i18n-en="Luna queue" data-i18n-zh="Luna 队列">Luna queue</text>
+        <text x="926" y="100" class="sw-s" data-i18n-en="chase overdue, stale" data-i18n-zh="跟进逾期、久无更新">chase overdue, stale</text>
+        </g>
+        <g class="sw-box"><rect x="864" y="238" width="124" height="64" rx="10"/>
+        <text x="926" y="264" class="sw-h" data-i18n-en="Gets @mentioned" data-i18n-zh="收到 @ 提醒">Gets @mentioned</text>
+        <text x="926" y="284" class="sw-s" data-i18n-en="updates status in Jira" data-i18n-zh="在 Jira 更新状态">updates status in Jira</text>
+        </g>
+        <g class="sw-box"><rect x="864" y="330" width="124" height="64" rx="10"/>
+        <text x="926" y="356" class="sw-h" data-i18n-en="Read-only view" data-i18n-zh="只读查看">Read-only view</text>
+        <text x="926" y="376" class="sw-s" data-i18n-en="Overview · Roadmap" data-i18n-zh="总览 · 路线图">Overview · Roadmap</text>
+        </g>
+        <path d="M354 238 V178 H433" class="f-line" marker-end="url(#iarr)"/>
+        <path d="M497 146 V86 H576" class="f-line" marker-end="url(#iarr)"/>
+        <path d="M640 118 V178 H719" class="f-line" marker-end="url(#iarr)"/>
+        <path d="M783 142 V86 H862" class="f-line" marker-end="url(#iarr)"/>
+        <path d="M783 214 V362 H862" class="f-line" marker-end="url(#iarr)"/>
+        <path d="M783 270 H862" class="f-line" marker-end="url(#iarr)"/>
+        <path d="M926 302 V311 H354 V304" class="f-loop" marker-end="url(#iarr)"/>
+        <text x="640" y="274" class="sw-s" data-i18n-en="↺ the next meeting picks up from here" data-i18n-zh="↺ 下次会议在此基础上继续">↺ the next meeting picks up from here</text>
+        <text x="680" y="458" class="sw-s" data-i18n-en="applies to every role at once: who sees what, who may do what" data-i18n-zh="对所有角色立即生效：谁能看什么、谁能做什么">applies to every role at once: who sees what, who may do what</text>
+      </svg></div>
+      <p class="intro-note" data-i18n-en="Delivery managers and the RDA team see every project; a client sees only their own. Only approvers can write to Jira or the plan." data-i18n-zh="交付经理和 RDA 团队看得到所有项目，客户只看得到自己的项目。只有审批人能写入 Jira 或计划。">Delivery managers and the RDA team see every project; a client sees only their own. Only approvers can write to Jira or the plan.</p>
     </section>
 
     <footer class="intro-foot">
