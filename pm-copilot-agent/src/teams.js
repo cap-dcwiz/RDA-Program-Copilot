@@ -170,6 +170,35 @@ async function cardDecided(s) {
   catch (e) { console.warn('[teams] card update failed:', e.message); }
 }
 
+/* ---------- reminders from the Luna queue ---------- */
+/* The registered chat's people, for the "remind in Teams" picker. Cached briefly: the roster
+   rarely changes and the queue may ask for it on every render. */
+let roster = { at: 0, list: [] };
+async function members() {
+  if (!configured() || !registered()) return [];
+  if (Date.now() - roster.at < 10 * 60e3 && roster.list.length) return roster.list;
+  const r = await connector('GET', load().conversation, '/members');
+  const list = (Array.isArray(r) ? r : r.members || []).map(m => ({ id: m.id, name: m.name || m.givenName || '', email: String(m.email || m.userPrincipalName || '').toLowerCase() }))
+    .filter(m => m.id && m.name);
+  roster = { at: Date.now(), list };
+  return list;
+}
+
+/* Luna posts one plain message in the registered chat, @mentioning the chosen member. The chat
+   may include the client, so the caller sends a headline only (id, item, why), never notes. */
+async function nudge({ to, id, item, reason, by }) {
+  if (!configured()) throw Object.assign(new Error('Luna is not connected to Teams yet (TEAMS_APP_ID / TEAMS_APP_PASSWORD)'), { status: 409 });
+  if (!registered()) throw Object.assign(new Error('No Teams chat is registered yet: send "@Luna register" in it'), { status: 409 });
+  const who = (await members()).find(m => m.id === to || (to && m.email === lower(to)));
+  if (!who) throw Object.assign(new Error('That person is not in the registered Teams chat'), { status: 400 });
+  const at = `<at>${who.name}</at>`;
+  const line = `${at} Luna 提醒：${short(item && id && item.startsWith(id) ? item : [id, item].filter(Boolean).join(' '), 180)}${reason ? `（${short(reason, 120)}）` : ''}。请更新一下进展。`
+    + `${cfg.dashboardUrl ? ` 在 Delivery Copilot 查看：${cfg.dashboardUrl}` : ''}${by ? `\n— ${short(by, 60)} 通过 Delivery Copilot 发送` : ''}`;
+  await connector('POST', load().conversation, '/activities', { type: 'message', text: line,
+    entities: [{ type: 'mention', text: at, mentioned: { id: who.id, name: who.name } }] });
+  return { to: who.name };
+}
+
 /* ---------- handling a verified activity ---------- */
 const lower = (x) => String(x || '').trim().toLowerCase();
 async function member(conv, userId) {
@@ -240,4 +269,4 @@ async function handle(a, deps) {
   return reply(conv, a, '可用命令：「@Luna register」登记本群为审批群；「@Luna pending」补发待审批事项。');
 }
 
-module.exports = { configured, registered, verify, handle, postSuggestions, cardDecided, pendingCard, decidedCard, _reset: () => { state = null; keyCache = { keys: [], at: 0 }; appToken = { value: null, exp: 0 }; } };
+module.exports = { configured, registered, verify, handle, postSuggestions, cardDecided, pendingCard, decidedCard, members, nudge, _reset: () => { state = null; roster = { at: 0, list: [] }; keyCache = { keys: [], at: 0 }; appToken = { value: null, exp: 0 }; } };

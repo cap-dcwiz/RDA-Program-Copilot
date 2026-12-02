@@ -31,6 +31,7 @@ global.fetch = async (url, o = {}) => {
   if (url.includes('login.microsoftonline.com/tenant-1/')) return ok({ access_token: 'tok', expires_in: 3600 });
   assert.ok(url.startsWith(SU.replace(/\/$/, '') + '/v3/conversations/'), url);
   assert.equal(o.headers.Authorization, 'Bearer tok');
+  if (/\/members$/.test(url)) return ok(Object.entries(roster).map(([id, m]) => ({ id, ...m })));
   const mm = url.match(/\/members\/([^/]+)$/); if (mm) return roster[decodeURIComponent(mm[1])] ? ok(roster[decodeURIComponent(mm[1])]) : { ok: false, status: 404, text: async () => '' };
   const body = JSON.parse(o.body || '{}');
   if (o.method === 'PUT') { updated.push(body); return ok({ id: 'x' }); }
@@ -113,6 +114,16 @@ const deps = { decide, store, permsFor, canSee };
     // 6. Clicking an already-decided card just refreshes it.
     await teams.handle(act('u-selena', { value: { verb: 'pmc-approve', id: 's1' } }), deps);
     assert.equal(decisions.length, 0); assert.ok(updated.length === 1);
+
+    // 7. Reminder from the Luna queue: one message @mentioning the chosen member, headline only.
+    const ms = await teams.members();
+    assert.deepEqual(ms.map(m => m.name).sort(), ['Bob', 'Selena Zhang', 'Sherry Liu']);
+    const r = await teams.nudge({ to: 'sherry.liu@rda.ai', id: 'BA-2694', item: '04 Setpoint trial proposal', reason: '5 days past its date', by: 'Selena Zhang' });
+    assert.equal(r.to, 'Sherry Liu');
+    const msg = posted.pop();
+    assert.match(msg.text, /^<at>Sherry Liu<\/at> Luna 提醒：BA-2694 04 Setpoint trial proposal（5 days past its date）/);
+    assert.deepEqual(msg.entities[0].mentioned, { id: 'u-sherry', name: 'Sherry Liu' });
+    await assert.rejects(teams.nudge({ to: 'nobody@x.com', id: 'BA-1' }), (e) => e.status === 400);
     console.log('teams approval ok');
   } finally { if (had) fs.writeFileSync(FILE, had); else fs.rmSync(FILE, { force: true }); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });

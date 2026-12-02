@@ -869,6 +869,13 @@ body.gated{padding-left:0;}
 /* RDA logo in the brand tiles (header, icon rail, agent panel): red mark on a white tile. */
 .brand .logo,.icon-rail .rail-logo,.ag-brand .logo{background:#fff !important;}
 .rda-logo{width:78%;height:78%;object-fit:contain;display:block;}
+.luna-nudge{position:fixed;z-index:9998;width:300px;display:none;background:#161b38;border:1px solid var(--border2);border-radius:12px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.4);}
+.luna-nudge .ln-h{font-size:12px;font-weight:700;color:var(--text-dim);margin-bottom:6px;}
+.luna-nudge .ln-msg{font-size:12.5px;line-height:1.5;background:var(--panel3);border-radius:8px;padding:8px;margin-bottom:8px;}
+.luna-nudge select{width:100%;margin-bottom:6px;padding:6px;border-radius:8px;background:var(--panel3);color:var(--text);border:1px solid var(--border2);}
+.luna-nudge .ln-note{font-size:11px;color:var(--text-dimmer);margin-bottom:8px;}
+.ln-btn{font-size:12px;font-weight:700;padding:5px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--panel2);color:var(--text);cursor:pointer;white-space:nowrap;}
+.ln-btn:hover{border-color:var(--purple);}.ln-btn[disabled]{opacity:.5;cursor:default;}
 </style>
 </head>
 <body>
@@ -1749,7 +1756,7 @@ body.gated{padding-left:0;}
     <div class="panel">
       <div class="panel-title"><span data-i18n-en="Queue" data-i18n-zh="队列">Queue</span><span class="ds-tag" style="margin-left:8px"><span data-i18n-en="Live · approvals, Jira and the plan" data-i18n-zh="实时 · 审批、Jira 与计划">Live · approvals, Jira and the plan</span></span></div>
       <table>
-        <thead><tr><th><span data-i18n-en="ID" data-i18n-zh="编号">ID</span></th><th><span data-i18n-en="Item" data-i18n-zh="事项">Item</span></th><th><span data-i18n-en="Reason" data-i18n-zh="原因">Reason</span></th><th><span data-i18n-en="Status" data-i18n-zh="状态">Status</span></th></tr></thead>
+        <thead><tr><th><span data-i18n-en="ID" data-i18n-zh="编号">ID</span></th><th><span data-i18n-en="Item" data-i18n-zh="事项">Item</span></th><th><span data-i18n-en="Reason" data-i18n-zh="原因">Reason</span></th><th><span data-i18n-en="Status" data-i18n-zh="状态">Status</span></th><th class="luna-teams-col"><span data-i18n-en="Teams" data-i18n-zh="Teams">Teams</span></th></tr></thead>
         <tbody id="lunaRows"></tbody>
       </table>
     </div>
@@ -3352,13 +3359,44 @@ function lunaItems(){
   TASKS.forEach(t => {
     if (t.status==='done') return;
     const j = J[t.id], due = t.ge ? new Date(t.ge) : parseDue(t.due), name = `${t.id} ${taskName(t)}`;
-    if (t.status==='blocked') out.push({ kind:'escalate', id: j ? j.key : t.id, item: name, reason: T('Blocked','阻塞'), go:'blocker' });
-    else if (due && due < TODAY) out.push({ kind:'escalate', id: j ? j.key : t.id, item: name,
+    const owner = (j && j.owner) || t.owner || null;
+    if (t.status==='blocked') out.push({ kind:'escalate', id: j ? j.key : t.id, item: name, owner, reason: T('Blocked','阻塞'), go:'blocker' });
+    else if (due && due < TODAY) out.push({ kind:'escalate', id: j ? j.key : t.id, item: name, owner,
       reason: T(`${days(TODAY, due)} days past its date (${t.due})`, `已超过截止日期(${t.due})${days(TODAY, due)} 天`), go:'roadmap' });
-    else if (j && j.updated && days(TODAY, new Date(j.updated)) > 14) out.push({ kind:'waiting', id: j.key, item: name,
+    else if (j && j.updated && days(TODAY, new Date(j.updated)) > 14) out.push({ kind:'waiting', id: j.key, item: name, owner,
       reason: T(`No update on the Jira ticket for ${days(TODAY, new Date(j.updated))} days`, `Jira 工单 ${days(TODAY, new Date(j.updated))} 天没有更新`), url: j.url });
   });
   return out;
+}
+
+/* Luna queue → a reminder in the registered Teams chat. A small picker: who to @mention
+   (the item's owner when they are in the chat), then send. */
+let LUNA_MEMBERS = null;
+async function lunaNudgeOpen(i, btn){
+  const x = (window.LUNA_ROWS || [])[i]; if (!x) return;
+  let box = document.getElementById('lunaNudge');
+  if (!box){ box = document.createElement('div'); box.id = 'lunaNudge'; box.className = 'luna-nudge'; document.body.appendChild(box);
+    document.addEventListener('click', e => { if (!box.contains(e.target)) box.style.display = 'none'; }); }
+  const r = btn.getBoundingClientRect();
+  box.style.display = 'block'; box.style.top = (r.bottom + 6) + 'px'; box.style.left = Math.max(8, Math.min(r.right - 300, innerWidth - 310)) + 'px';
+  box.innerHTML = `<div class="ln-note">${T('Loading the chat members…','正在读取群成员…')}</div>`;
+  try { if (!LUNA_MEMBERS) LUNA_MEMBERS = (await pmcApi('GET','/api/teams/members')).members; }
+  catch(e){ box.innerHTML = `<div class="ln-note">${esc(e.message)}</div>`; return; }
+  const first = s => String(s||'').trim().toLowerCase().split(/\s+/)[0];
+  const guess = LUNA_MEMBERS.find(m => x.owner && first(m.name) === first(x.owner));
+  box.innerHTML = `<div class="ln-h">${T('Luna will post in the Teams chat','Luna 会在 Teams 群里发送')}</div>
+    <div class="ln-msg">@… ${esc(T('Reminder','提醒'))}：${esc(String(x.item).startsWith(x.id) ? x.item : `${x.id} ${x.item}`)}（${esc(x.reason)}）</div>
+    <select id="lunaNudgeTo">${guess?'':`<option value="">${T('Choose who to @mention','选择要 @ 的人')}</option>`}${LUNA_MEMBERS.map(m => `<option value="${esc(m.id)}" ${guess&&guess.id===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select>
+    <div class="ln-note">${T('The chat may include the client: only the item and the reason are sent.','群里可能有客户：只发送事项和原因，不发会议原文。')}</div>
+    <button class="ln-btn" id="lunaNudgeGo">${T('Send in Teams','在 Teams 发送')}</button>`;
+  document.getElementById('lunaNudgeGo').onclick = async (e) => {
+    e.stopPropagation();
+    const to = document.getElementById('lunaNudgeTo').value; if (!to) return;
+    e.target.disabled = true;
+    try { const r = await pmcApi('POST','/api/teams/nudge',{ to, id:x.id, item:x.item, reason:x.reason, project:'dayone' });
+      box.style.display = 'none'; showToast(T('Sent in Teams','已在 Teams 发送'), T(`Luna @mentioned ${r.to} in the chat.`, `Luna 已在群里 @${r.to}。`)); }
+    catch(err){ e.target.disabled = false; showToast(T('Could not send','发送失败'), err.message); }
+  };
 }
 function renderLunaQueue(){
   const items = lunaItems(), n = (k) => items.filter(x => x.kind===k).length;
@@ -3376,9 +3414,17 @@ function renderLunaQueue(){
   const rows = items.slice().sort((a, b) => order[a.kind] - order[b.kind]);
   const link = (x) => x.go ? `onclick="goPage('${x.go}')" style="cursor:pointer"` : (x.url ? `onclick="window.open('${esc(x.url)}','_blank')" style="cursor:pointer"` : '');
   const tb = document.getElementById('lunaRows');
-  if (tb) tb.innerHTML = rows.length ? rows.map(x => `<tr ${link(x)}><td>${esc(x.id)}</td><td>${esc(x.item)}</td><td>${esc(x.reason)}</td>
-      <td><span class="badge ${K[x.kind].c}">${T(K[x.kind].en, K[x.kind].zh)}</span></td></tr>`).join('')
-    : `<tr><td colspan="4" style="color:var(--muted)">${T('Nothing needs a person right now.','目前没有需要处理的事项。')}</td></tr>`;
+  // "Remind in Teams": approvers only. Luna @mentions the chosen person in the registered chat.
+  const nudge = typeof can==='function' && can('approve');
+  document.querySelectorAll('.luna-teams-col').forEach(e => e.style.display = nudge ? '' : 'none');
+  const tm = (typeof PMC!=='undefined' && PMC.health && PMC.health.teams) || {};
+  const ready = tm.configured && tm.registered;
+  const off = !tm.configured ? T('Luna is not connected to Teams yet','Luna 还没接入 Teams') : T('Send "@Luna register" in the Teams chat first','请先在 Teams 群里发送「@Luna register」');
+  window.LUNA_ROWS = rows;
+  if (tb) tb.innerHTML = rows.length ? rows.map((x, i) => `<tr ${link(x)}><td>${esc(x.id)}</td><td>${esc(x.item)}</td><td>${esc(x.reason)}</td>
+      <td><span class="badge ${K[x.kind].c}">${T(K[x.kind].en, K[x.kind].zh)}</span></td>
+      ${nudge ? `<td><button class="ln-btn" onclick="event.stopPropagation();lunaNudgeOpen(${i},this)" ${ready?'':`disabled title="${esc(off)}"`}>${T('Remind','提醒')}</button></td>` : ''}</tr>`).join('')
+    : `<tr><td colspan="${nudge?5:4}" style="color:var(--muted)">${T('Nothing needs a person right now.','目前没有需要处理的事项。')}</td></tr>`;
   const rec = document.getElementById('lunaMqRecent');
   if (rec) rec.innerHTML = rows.slice(0, 2).map(x => `<div class="mq-recent-row"><span><b>${esc(x.id)}</b> · ${esc(x.item)}</span><span class="badge ${K[x.kind].c}">${T(K[x.kind].en, K[x.kind].zh)}</span></div>`).join('');
 }

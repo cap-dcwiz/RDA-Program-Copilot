@@ -44,3 +44,7 @@ Deciding on the web page updates the card too. Code: `src/teams.js`.
 - Every inbound call is verified as a Bot Framework token (signature, issuer, audience = our App ID,
   expiry, serviceUrl, our tenant, Teams channel) before it is read; anything else gets 401.
 - Check status at `/api/health` → `teams: { configured, registered }`.
+
+## Reminders from the Luna queue
+
+On DayOne → Luna Queue, approvers get a **Remind** button on each row. It opens a picker of the people in the registered chat (the item's owner is pre-selected when their name matches) and Luna posts one message there that @mentions them: the item, why it is flagged, and a link to Delivery Copilot. Only the headline is sent, never meeting notes, because the chat may include the client. Every reminder is in the audit log (`teams-nudge`). Needs the same setup as approvals; the button is greyed out until Luna is connected and the chat is registered.

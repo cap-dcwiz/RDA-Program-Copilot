@@ -16,6 +16,8 @@
    GET  /api/meetings, /api/meetings/:id    page: history
    GET  /api/audit                          page: history
    POST /api/suggestions/:id/approve|reject|edit     action: approve
+   GET  /api/teams/members                  people in the registered Teams chat  action: approve
+   POST /api/teams/nudge {to,id,item,reason} Luna @mentions them in that chat     action: approve
    POST /api/sync, /api/meetings/import, /api/meetings/:id/reanalyse   action: ingest
    GET  /api/program/:project               the project's plan data (phases, tasks, dependencies)
    GET  /api/plan/:project                  plan edits (Gantt) for a project the user may see
@@ -142,6 +144,12 @@ async function route(req, res, user) {
       asks: all.asks.filter(a => wide || sees(a.proj)), events: all.events.filter(e => wide || sees(e.proj)), text: wide ? all.text : {} });
   }
 
+  if (req.method === 'GET' && p === '/api/teams/members') {
+    action(user, 'approve');
+    const ready = teams.configured() && teams.registered();
+    return send(res, 200, { ready, members: ready ? (await teams.members()).map(({ id, name, email }) => ({ id, name, email })) : [] });
+  }
+
   if (req.method === 'GET' && p === '/api/suggestions') {
     page(user, 'todo');
     const st = url.searchParams.get('status');
@@ -199,6 +207,14 @@ async function route(req, res, user) {
 
   if (req.method !== 'POST') throw err(404, 'Not found');
   const body = await readBody(req);
+
+  if (p === '/api/teams/nudge') {
+    action(user, 'approve');
+    if (body.project && !P.canSeeProject(user.perms, String(body.project))) throw err(404, 'Project not found');
+    const r = await teams.nudge({ to: String(body.to || ''), id: String(body.id || ''), item: String(body.item || ''), reason: String(body.reason || ''), by: user.name });
+    store.audit(user.name, 'teams-nudge', String(body.id || ''), `@${r.to}: ${String(body.item || '').slice(0, 120)}`); store.save();
+    return send(res, 200, r);
+  }
 
   if (p.startsWith('/api/admin/')) {
     page(user, 'users');
