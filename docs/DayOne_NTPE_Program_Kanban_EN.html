@@ -1185,12 +1185,11 @@ body.gated{padding-left:0;}
         <div id="langToggle" class="lang-toggle" style="display:flex;align-items:center;border:1px solid var(--border2);border-radius:8px;overflow:hidden;font-size:11.5px;font-weight:700;cursor:pointer;user-select:none;">
           <span data-lang-opt="en" style="padding:5px 9px;">EN</span><span data-lang-opt="zh" style="padding:5px 9px;">中文</span>
         </div>
-        <span class="filter-btn" onclick="introShow()" title="Product guide"><span data-i18n-en="Guide" data-i18n-zh="产品说明">Guide</span></span>
         <span class="user-chip" id="userChip"></span>
         <span class="icon-btn"><svg class="i" viewBox="0 0 24 24" stroke="none" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>
       </div>
     </div>
-    <div class="topbar-row" style="justify-content:flex-start;gap:14px;">
+    <div class="topbar-row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap;">
       <div class="proj-dd" id="projDD">
         <button type="button" class="project-select" id="projectSelect" aria-haspopup="listbox" aria-expanded="false" aria-controls="projMenu">
           <span class="lbl"><span data-i18n-en="Project:" data-i18n-zh="项目:">Project:</span></span> <span id="projSelLabel">DayOne NTPE</span>
@@ -1211,6 +1210,7 @@ body.gated{padding-left:0;}
         <button class="tab" data-page="meetings" data-scope="project"><span data-i18n-en="Meetings" data-i18n-zh="会议">Meetings</span><span id="pendingBadge" style="display:none;margin-left:6px;background:var(--red);color:#fff;border-radius:20px;padding:1px 6px;font-size:10px;font-weight:800;"></span></button>
         <button class="tab" data-page="luna" data-scope="project"><span data-i18n-en="Luna Queue" data-i18n-zh="Luna 队列">Luna Queue</span><span style="margin-left:6px;background:var(--purple2);color:#fff;border-radius:20px;padding:1px 6px;font-size:10px;font-weight:800;" id="lunaTabCount">0</span></button>
       </div>
+      <span class="filter-btn" onclick="introShow()" title="Product guide"><span data-i18n-en="Guide" data-i18n-zh="产品说明">Guide</span></span>
     </div>
   </div>
 
