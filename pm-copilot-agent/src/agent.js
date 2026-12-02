@@ -5,6 +5,8 @@ const jira = require('./jira');
 const { analyseMeeting } = require('./claude');
 const cfg = require('./config');
 const feed = require('./programfeed');
+const insight = require('./insight');
+const jirasync = require('./jirasync');
 
 let syncing = null;
 
@@ -32,6 +34,16 @@ async function ingest(meeting, by) {
     for (const project of planProjects) {
       try { const r = await feed.analyse(project, m); m.planFeed = { [project]: r }; store.audit(by, 'plan-feed', m.id, `${project}: ${r.relevant === false ? 'not relevant' : `${r.proposals} plan proposals`}`); }
       catch (e) { m.planFeed = { [project]: { error: e.message } }; store.audit(by, 'plan-feed-failed', m.id, e.message); }
+    }
+    // Delivery health: what this meeting committed to that Jira does not track, per client project.
+    // Needs the open-ticket list from the Jira sync; skipped until it exists. Failures stay here.
+    const open = jirasync.readOpen();
+    if (open) for (const project of (m.projects || []).filter(x => x !== 'internal')) {
+      try {
+        const pending = db.suggestions.filter(s => s.project === project && s.status === 'pending');
+        const r = await insight.analyseGaps(project, m, open, pending);
+        store.audit(by, 'insight-gaps', m.id, `${project}: ${r.skipped || `${r.items} untracked`}`);
+      } catch (e) { store.audit(by, 'insight-gaps-failed', m.id, `${project}: ${e.message}`); }
     }
   } catch (e) {
     m.status = 'failed'; m.error = e.message;
@@ -75,7 +87,7 @@ async function decide(id, decision, user, extra = {}) {
   if (!s) throw Object.assign(new Error('Suggestion not found'), { status: 404 });
   if (s.status === 'applying') throw Object.assign(new Error(`Already being written to Jira (approved by ${s.applyingBy || 'someone'})`), { status: 409 });
   if (s.status !== 'pending') throw Object.assign(new Error(`Already ${s.status}`), { status: 409 });
-  const m = db.meetings.find(x => x.id === s.meetingId) || { title: 'Unknown meeting', date: '' };
+  const m = db.meetings.find(x => x.id === s.meetingId) || (s.source === 'insight' ? { title: 'Delivery health check', date: s.createdAt } : { title: 'Unknown meeting', date: '' });
   if (decision === 'approve') {
     // Claim it before the first await. The status used to change only after the Jira write
     // returned, so two clicks a few hundred ms apart both passed the check above and both wrote:

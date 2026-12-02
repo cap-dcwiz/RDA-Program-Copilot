@@ -111,6 +111,20 @@ async function syncPortfolio() {
   return { open: fresh.length, added: fresh.filter(t => !old[t.key]).length, removed };
 }
 
+/* Every open client ticket (Backlog included) for the delivery-health view. Read-only. */
+async function syncOpen() {
+  const issues = await jira.searchAll(cfg.jira.openJql, FIELDS);
+  const tickets = issues.map(i => {
+    const r = ticketRow(i), f = i.fields || {};
+    const client = (f[cfg.jira.clientField] && f[cfg.jira.clientField].value) || null;
+    const p = client && projects.byClient(client);
+    return { key: r.key, url: r.url, title: r.title, statusName: r.statusName, status: r.status, owner: r.owner,
+      due: r.due, created: r.created, updated: r.updated, client, proj: p ? p.id : null };
+  });
+  writeJson(F('jira-open.json'), { syncedAt: new Date().toISOString(), jql: cfg.jira.openJql, tickets });
+  return { open: tickets.length };
+}
+
 let running = null;
 async function runAll(by) {
   if (running) return running;
@@ -123,6 +137,8 @@ async function runAll(by) {
       try { res.filters = await jira.refreshProjects(); } catch (e) { res.filters = { error: e.message }; }
       try { res.dayone = await syncDayone(); res.portfolio = await syncPortfolio(); res.ok = true; }
       catch (e) { res.ok = false; res.error = e.message; }
+      // Its own try: a failure here must not mark the main sync failed.
+      try { res.open = await syncOpen(); } catch (e) { res.open = { error: e.message }; }
     }
     db.sync.lastJiraSync = res;
     store.audit(res.by, 'jira-sync', 'jira', res.ok ? `DayOne ${res.dayone.tickets} tickets, portfolio ${res.portfolio.open} open` : res.error);
@@ -160,4 +176,4 @@ function readPortfolio() {
   return { ...seed, tickets: live.tickets || seed.tickets, asOf: String(live.asOf || '') > String(seed.asOf || '') ? live.asOf : seed.asOf,
     syncedAt: live.syncedAt || seed.syncedAt };
 }
-module.exports = { planMonth, readPortfolio, runAll, schedule, nextRun, syncDayone, syncPortfolio, planStatus, readDayone: () => readJson(F('dayone-jira.json'), null) };
+module.exports = { planMonth, readPortfolio, runAll, syncOpen, readOpen: () => readJson(F('jira-open.json'), null), schedule, nextRun, syncDayone, syncPortfolio, planStatus, readDayone: () => readJson(F('dayone-jira.json'), null) };
