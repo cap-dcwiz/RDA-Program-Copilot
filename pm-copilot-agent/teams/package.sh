@@ -3,7 +3,7 @@
 # Upload an app. Usage: TEAMS_APP_ID=<your bot's App ID> ./teams/package.sh
 set -euo pipefail
 cd "$(dirname "$0")"
-: "${TEAMS_APP_ID:?set TEAMS_APP_ID to the Azure Bot's Microsoft App ID}"
+: "${TEAMS_APP_ID:?set TEAMS_APP_ID to the bot App ID}"
 tmp=$(mktemp -d)
 sed "s/\${TEAMS_APP_ID}/${TEAMS_APP_ID}/g" manifest.json > "$tmp/manifest.json"
 cp color.png outline.png "$tmp/"
