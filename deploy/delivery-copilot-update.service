@@ -16,3 +16,9 @@ User=fofo
 ExecStart=/home/fofo/rda-program-copilot/deploy/auto-update.sh
 # Its own log is ~/delivery-copilot-update.log; the journal keeps only systemd's view of the run.
 TimeoutStartSec=15min
+# 75 (EX_TEMPFAIL) is the script's "held for a person to read, nothing was deployed" exit. Without
+# this line systemd renders every hold as a red `failed` unit, so the one state that genuinely
+# needs attention -- a real failure -- is indistinguishable from the routine one. A person asking
+# why the deploy did not happen reads the script's own log; `systemctl status` should only go red
+# when something actually broke.
+SuccessExitStatus=75
