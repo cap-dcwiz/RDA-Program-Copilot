@@ -64,9 +64,28 @@ async function verify(authorization, activity) {
   if (claims.aud !== cfg.appId) throw deny('wrong audience');
   if (!claims.exp || now > claims.exp + SKEW) throw deny('expired');
   if (claims.nbf && now < claims.nbf - SKEW) throw deny('not yet valid');
-  // Outbound calls send our app token to the activity's serviceUrl, so it must be the one the
-  // Bot Framework signed. A token without the claim cannot vouch for it: refuse.
-  if (!activity.serviceUrl || !claims.serviceUrl || claims.serviceUrl !== activity.serviceUrl) throw deny('serviceUrl missing or mismatched');
+  /* Outbound calls send our app token to the activity's serviceUrl, so it must be the one the
+     Bot Framework signed. A token without the claim cannot vouch for it: refuse.
+
+     The claim is spelled all lowercase on the wire -- botbuilder-js declares
+     `ServiceUrlClaim = 'serviceurl'` -- and JWT claim names are case-sensitive, so reading only
+     `claims.serviceUrl` finds nothing on a real token. That is why this check first did nothing at
+     all (it was written as `claims.serviceUrl && ...`, so a missing claim skipped it) and then,
+     once it was made mandatory, rejected every genuine request instead. Both spellings are read,
+     the real one first, so neither mistake can come back.
+
+     Trailing slashes are normalised. The REST docs only require that the claim "matches" the
+     activity's serviceUrl, without defining how; the outbound base below strips the slash the
+     same way, so the two agree.
+
+     The three ways this can fail are reported apart. Folding them into one message cost a live
+     debugging session: "the token carries no claim" and "the claim names another host" look
+     identical in the log but need completely different fixes. */
+  const claimedUrl = claims.serviceurl || claims.serviceUrl;
+  const sameUrl = (a, b) => String(a).replace(/\/+$/, '') === String(b).replace(/\/+$/, '');
+  if (!activity.serviceUrl) throw deny('activity has no serviceUrl');
+  if (!claimedUrl) throw deny('token has no serviceurl claim');
+  if (!sameUrl(claimedUrl, activity.serviceUrl)) throw deny('serviceUrl does not match the token');
   // Only our own tenant's chats.
   const tenant = (activity.conversation && activity.conversation.tenantId) || (activity.channelData && activity.channelData.tenant && activity.channelData.tenant.id);
   if (cfg.tenantId && tenant !== cfg.tenantId) throw deny('other tenant');

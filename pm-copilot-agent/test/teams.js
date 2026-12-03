@@ -18,7 +18,7 @@ const b64u = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).t
 const SU = 'https://smba.trafficmanager.net/apac/';
 function jwt(claims, { alg = 'RS256', kid = 'k1', key = privateKey } = {}) {
   const now = Math.floor(Date.now() / 1000);
-  const h = b64u({ alg, kid, typ: 'JWT' }), p = b64u({ iss: 'https://api.botframework.com', aud: 'app-123', exp: now + 600, nbf: now - 10, serviceUrl: SU, ...claims });
+  const h = b64u({ alg, kid, typ: 'JWT' }), p = b64u({ iss: 'https://api.botframework.com', aud: 'app-123', exp: now + 600, nbf: now - 10, serviceurl: SU, ...claims });
   return `Bearer ${h}.${p}.${crypto.sign('RSA-SHA256', Buffer.from(`${h}.${p}`), key).toString('base64url')}`;
 }
 
@@ -66,12 +66,23 @@ const deps = { decide, store, permsFor, canSee };
     const a = act('u-selena', { text: 'hi' });
     await teams.verify(jwt({}), a);
     for (const [why, auth] of [['no token', ''], ['wrong audience', jwt({ aud: 'other' })], ['wrong issuer', jwt({ iss: 'https://evil' })],
-      ['expired', jwt({ exp: Math.floor(Date.now() / 1000) - 3600 })], ['serviceUrl', jwt({ serviceUrl: 'https://evil/' })],
+      ['expired', jwt({ exp: Math.floor(Date.now() / 1000) - 3600 })], ['serviceurl names another host', jwt({ serviceurl: 'https://evil/' })],
       ['bad signature', jwt({}, { key: crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey })], ['unknown key', jwt({}, { kid: 'nope' })]]) {
       await assert.rejects(teams.verify(auth, a), (e) => e.status === 401, why);
     }
     await assert.rejects(teams.verify(jwt({}), { ...a, channelId: 'webchat' }), (e) => e.status === 401, 'non-Teams channel');
-    await assert.rejects(teams.verify(jwt({ serviceUrl: undefined }), a), (e) => e.status === 401, 'token without serviceUrl claim');
+    await assert.rejects(teams.verify(jwt({ serviceurl: undefined }), a), (e) => e.status === 401, 'token without serviceurl claim');
+    /* This fixture used to mint the claim as camelCase `serviceUrl`, the one spelling verify() read
+       -- so the suite passed while every genuine request was rejected. It now mints the lowercase
+       name the SDK declares, which is what makes the line above a real test: read only camelCase
+       again and it fails. Both spellings are still accepted, because Microsoft's own sources
+       disagree (the SDK constant is lowercase, the REST page's prose is camelCase) and we have
+       never seen the wire format ourselves -- only that camelCase was absent from a real token. */
+    await teams.verify(jwt({ serviceurl: undefined, serviceUrl: SU }), a);
+    // A trailing slash either side is the same host: the docs do not define the comparison.
+    await teams.verify(jwt({ serviceurl: SU.replace(/\/$/, '') }), a);
+    await teams.verify(jwt({ serviceurl: SU }), { ...a, serviceUrl: SU.replace(/\/$/, '') });
+    await assert.rejects(teams.verify(jwt({}), { ...a, serviceUrl: undefined }), (e) => e.status === 401, 'activity without serviceUrl');
     await assert.rejects(teams.verify(jwt({}), { ...a, conversation: { ...conv, tenantId: 'other-tenant' } }), (e) => e.status === 401, 'other tenant');
 
     // 2. Only an approver can register the chat; then "pending" posts this project's to-dos only.
