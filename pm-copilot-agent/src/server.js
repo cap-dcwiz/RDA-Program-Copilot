@@ -329,9 +329,15 @@ const server = http.createServer(async (req, res) => {
     try {
       const activity = await readBody(req);
       await teams.verify(req.headers.authorization, activity);
+      console.log('[teams] activity:', activity.type, (activity.conversation || {}).conversationType || '-');
       await teams.handle(activity, { decide: agent.decide, store, permsFor: auth.permsForEmail, canSee: P.canSeeProject });
       res.writeHead(200); return res.end();
-    } catch (e) { if (e.status !== 401) console.error('[teams]', e); return send(res, e.status === 401 ? 401 : 500, { error: e.status === 401 ? 'Unauthorized' : 'Teams handler failed' }); }
+    } catch (e) {
+      // 401s used to leave no trace, which made "Teams never reached us" and "we rejected it" look identical.
+      // The reasons are fixed strings from teams.verify (never token or message content).
+      if (e.status === 401) console.warn('[teams] rejected:', e.message); else console.error('[teams]', e);
+      return send(res, e.status === 401 ? 401 : 500, { error: e.status === 401 ? 'Unauthorized' : 'Teams handler failed' });
+    }
   }
   try { await route(req, res, await auth.whoIs(req)); }
   catch (e) { if (!e.status) console.error(e); if (!res.headersSent) send(res, e.status || 500, { error: e.message }); }
