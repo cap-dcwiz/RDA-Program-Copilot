@@ -12,7 +12,9 @@
 # they still answer) but never written.
 #
 # Logs: ~/delivery-copilot-update.log, newest at the bottom. Exit non-zero on any failure so that
-# `systemctl status delivery-copilot-update` shows the last run as failed.
+# `systemctl status delivery-copilot-update` shows the last run as failed -- except 75, which means
+# "held for a person to read, nothing was touched". The unit lists 75 under SuccessExitStatus, so a
+# hold does not leave a red unit behind; if it did, a real failure would be lost among the holds.
 set -uo pipefail
 
 # An update can rewrite this very file while bash is still reading it, which would make bash
@@ -69,31 +71,63 @@ healthy() {  # the agent answers on its port within 30s
   return 1
 }
 
-install_from_checkout() {  # units + route as they are at the currently checked-out commit
+sync_units() {  # the systemd units as they are at the currently checked-out commit
   # All three units come from the checkout, not just the service: the timer's schedule is in the
   # repo too, and installing only the service let the file and the schedule actually running drift
   # apart silently — and left a rollback unable to take the old schedule back with it.
-  local changed=""
-  local u
+  #
+  # Runs on EVERY tick, not only when there is something to deploy. It used to run only inside a
+  # deploy, which cannot install a unit the deploy itself introduces: this script re-execs from a
+  # private copy taken before the reset, so the run that brings in new unit-handling logic is still
+  # the OLD script, and the next runs found no update and so never looked again. The timer this very
+  # file schedules had to be installed by hand for that reason. Converging here instead means the
+  # tick after any such change fixes it with no update and no person.
+  #
+  # The units come from the checkout, which on a held commit is still the PREVIOUS one — the same
+  # rule the review gate follows. A commit waiting to be read does not get to install its own units.
+  local changed="" u
   for u in "$SERVICE.service" "$SERVICE-update.service" "$SERVICE-update.timer"; do
     [ -f "$APP_DIR/deploy/$u" ] || continue
     cmp -s "$APP_DIR/deploy/$u" "/etc/systemd/system/$u" && continue
     sudo cp "$APP_DIR/deploy/$u" "/etc/systemd/system/$u" || return 1
     changed="$changed $u"
   done
+  # Nothing to do is the normal case now that this runs every ten minutes: no sudo, no reload, no
+  # log line. daemon-reload is only needed once a unit file has actually changed.
+  [ -z "$changed" ] && return 0
   sudo systemctl daemon-reload || return 1
-  [ -n "$changed" ] && say "systemd units updated:$changed"
+  say "systemd units updated:$changed"
   # A timer re-reads OnCalendar only when its unit is restarted; that does not disturb the service.
   # Never restart $SERVICE-update.service — this script IS that service. daemon-reload is enough
   # for its next run to use the new unit.
   case "$changed" in *"$SERVICE-update.timer"*) sudo systemctl restart "$SERVICE-update.timer" || return 1 ;; esac
+}
+
+install_from_checkout() {  # what a deploy or a rollback needs: the units, then the service itself
+  sync_units || return 1
   sudo systemctl restart "$SERVICE" || return 1
 }
 
 say "---- checking $BRANCH ----"
+sync_units || say "WARNING: unit install reported an error"
 git -C "$APP_DIR" fetch --quiet origin "$BRANCH" || { say "FAILED: git fetch"; exit 1; }
 PREV=$(git -C "$APP_DIR" rev-parse HEAD)
 NEXT=$(git -C "$APP_DIR" rev-parse "origin/$BRANCH")
+
+# An approval names one sha and is consumed by it. If main has since moved PAST that sha the
+# approval can never match again, and it used to sit in $HOME unmentioned — so the next hold looked
+# like the approval had been ignored, when in fact it was written for a commit two merges ago.
+# Only a sha main has provably gone past is retired: one written moments before its commit is
+# pushed is not yet an ancestor of anything, and deleting that would be worse than leaving it.
+if [ -f "$APPROVED" ]; then
+  stale=$(head -n1 "$APPROVED" 2>/dev/null)
+  if [ -n "$stale" ] && [ "$stale" != "$NEXT" ] \
+     && git -C "$APP_DIR" merge-base --is-ancestor "$stale" "$NEXT" 2>/dev/null; then
+    rm -f "$APPROVED"
+    say "discarded a stale approval for ${stale:0:7}: $BRANCH is now at ${NEXT:0:7}, which that sha cannot approve"
+  fi
+fi
+
 if [ "$PREV" = "$NEXT" ]; then
   say "no change (${PREV:0:7}) — nothing to deploy"
   exit 0
