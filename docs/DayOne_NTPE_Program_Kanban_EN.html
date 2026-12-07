@@ -3757,8 +3757,8 @@ const EDGE_THRESHOLD = 170;   // px of continued scrolling past an edge before t
 const SNAP_COOLDOWN = 650;    // ms after a switch during which scrolling is ignored
 const EDGE_DECAY_MS = 900;    // stillness that lets a part-finished push fade back to nothing
 const RUBBER_MAX = 16;        // px the page gives way by, as resistance while you push
-let SNAP_ENABLED = true;
-try{ SNAP_ENABLED = localStorage.getItem('dc_snap') !== 'off'; }catch(e){}
+let SNAP_ENABLED = false;   // opt-in: pushing past the end of a tab used to jump to the neighbouring tab, which read as 'scrolling up goes to the previous page'
+try{ SNAP_ENABLED = localStorage.getItem('dc_snap') === 'on'; }catch(e){}
 const EDGE_IDLE_RESET = 400;  // ms of stillness that ends a gesture, for momentum detection
 let _snapUntil = 0, _edgePush = 0, _edgeDir = 0, _edgeLast = 0, _awaitIdle = false;
 
@@ -4552,7 +4552,7 @@ document.addEventListener('click', e=>{ if(projMenu.classList.contains('open') &
    Claude, Granola or Jira credentials; it holds one per-person sign-in token, kept in this
    browser only. Roles are enforced by the agent; the disabled buttons here are a courtesy. */
 const PMC = { url:'', token:'', me:null, health:null, suggestions:[], meetings:[], audit:[], error:null,
-  filter:{status:'pending', project:'all', meeting:null}, editing:null, rejecting:null, notes:{}, busy:false };
+  filter:{status:'active', project:'all', meeting:null}, editing:null, rejecting:null, notes:{}, busy:false };
 /* The agent serves this page, so its API is on the same origin under the same path prefix:
    https://host/DeliveryCopilot/api/... behind the shared edge, http://host:8790/api/... when the
    agent is hit directly. Deriving that beats guessing a port — :8790 is not open to the internet,
@@ -4768,14 +4768,45 @@ const PMC_KIND = {
   due_date:  {en:'Change due date', zh:'修改截止日'},
   new_ticket:{en:'New ticket', zh:'新建工单'},
 };
+/* A new-ticket to-do often restates work that already has a ticket. Offer the closest open tickets so the
+   PM can update one (a comment on it) instead of creating a duplicate. Plain word overlap, nothing clever. */
+function sugCandidates(s){
+  const tok = t => new Set(String(t||'').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g,' ').split(' ').filter(w=>w.length>2 || /[\u4e00-\u9fff]/.test(w)));
+  const a = tok(s.title+' '+(s.detail||'').slice(0,160)); if(!a.size) return [];
+  return PF_TICKETS.filter(t=>t.inQuery!==false).map(t=>{ const b = tok(t.title||t.summary); let n=0; b.forEach(w=>{ if(a.has(w)) n++; }); return {t, score: b.size ? n/Math.sqrt(b.size*a.size) : 0, n}; })
+    .filter(x=>x.n>=2 && x.score>=0.25).sort((x,y)=>y.score-x.score).slice(0,3).map(x=>x.t);
+}
+function candidatesHTML(s){
+  const c = sugCandidates(s); if(!c.length || !can('approve')) return '';
+  return `<div class="prop-reason">${T('Looks like an existing ticket — update it instead of creating a new one:','看起来已有相关工单,可直接更新,不必新建:')}
+    ${c.map(t=>`<div style="margin-top:4px"><a class="sug-key" href="${JIRA_BROWSE}${esc(t.key)}" target="_blank" rel="noopener">${esc(t.key)}</a> ${esc(t.title||t.summary)}
+      <button class="btn-ghost" style="margin-left:6px" onclick="pmcUseTicket('${s.id}','${esc(t.key)}')">${T('Update this ticket','更新此工单')}</button></div>`).join('')}</div>`;
+}
+async function pmcUseTicket(id, key){
+  const cur = PMC.suggestions.find(x=>x.id===id); if(!cur) return;
+  try{ await pmcApi('POST',`/api/suggestions/${id}/edit`, {jiraKey:key, kind: cur.newDueDate ? 'due_date' : 'comment'}); showToast(T('Switched to update','已改为更新现有工单'), key); }
+  catch(e){ showToast(T('Could not switch','切换失败'), e.message); }
+  pmcRefresh();
+}
+async function pmcRewrite(id){
+  const v = k => (document.getElementById('ed_'+k)||{}).value;
+  const patch = { title:v('title'), detail:v('detail'), newDueDate:v('newDueDate')||null, owner:(v('owner')||'').trim()||null };
+  PMC.busy = true;
+  try{ const r = await pmcApi('POST',`/api/suggestions/${id}/rewrite`, patch); PMC.editing = null; showToast(r.jira&&r.jira.dryRun?T('Updated (dry run)','已更新(演练)'):T('Updated in Jira','已更新 Jira'), patch.title); }
+  catch(e){ showToast(T('Could not update Jira','更新 Jira 失败'), e.message); }
+  PMC.busy = false; pmcRefresh();
+}
 function sugHTML(s){
   const k = PMC_KIND[s.kind] || {en:s.kind};
   const keyHTML = s.jiraKey ? `<a class="sug-key" href="${JIRA_BROWSE}${esc(s.jiraKey)}" target="_blank" rel="noopener" ${PF_TK[s.jiraKey]?`data-src="${esc(s.jiraKey)}"`:''}>${esc(s.jiraKey)}</a>` : '';
   const conf = s.confidence==='confirmed' ? `<span class="conf-badge confirmed">${T('Stated','明确提出')}</span>` : `<span class="conf-badge inferred">${T('Inferred','推断')}</span>`;
+  const mt = s.meeting || {};
   const meta = [
+    mt.date ? `<span title="${T('Meeting time','会议时间')}">🕒 <b>${esc(fmtDT(mt.date))}</b>${mt.title?` · ${esc(mt.title)}`:''}</span>` : '',
     s.newDueDate ? `<span>${T('Due','截止')} <b>${esc(fmtD(s.newDueDate))}</b></span>` : '',
     s.owner ? `<span>${T('Owner','负责人')} <b>${esc(s.owner)}</b></span>` : '',
     s.editedBy ? `<span>${T('Edited by','编辑人')} ${esc(s.editedBy)}</span>` : '',
+    s.decidedAt ? `<span>${s.status==='approved'?T('Written','写入'):T('Decided','处理')} ${esc(fmtDT(s.rewrittenAt||s.decidedAt))}</span>` : '',
   ].filter(Boolean).join('');
   let actions = '';
   if(s.status==='pending'){
@@ -4802,16 +4833,26 @@ function sugHTML(s){
     actions = s.status==='approved'
       ? `<div class="sug-result"><b>${j.dryRun ? T('Approved · dry run, not written to Jira','已批准 · 演练模式,未写入 Jira') : T('Written to Jira','已写入 Jira')}</b> · ${when}
           ${j.url ? ` · <a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.createdKey||s.jiraKey||T('Open','打开'))}</a>` : ''}
+          ${j.assignee ? ` · ${T('Assignee','负责人')} ${esc(j.assignee)}` : (s.kind==='new_ticket'&&!j.dryRun ? ` · ${T('Unassigned','未指派')}` : '')}
+          ${j.note ? `<div class="hint">${esc(j.note)}</div>` : ''}
           ${j.steps ? `<details><summary>${T('Jira request','Jira 请求')}</summary><pre>${esc(JSON.stringify(j.steps,null,2))}</pre></details>` : ''}</div>`
+      + (PMC.editing===s.id ? `<div class="sug-edit">
+          <label class="full">${T('Title','标题')}<input id="ed_title" value="${esc(s.title)}"></label>
+          <label class="full">${T('Text written to Jira','写入 Jira 的内容')}<textarea id="ed_detail">${esc(s.detail)}</textarea></label>
+          <label>${T('Due date','截止日')}<input id="ed_newDueDate" type="date" value="${esc(s.newDueDate||'')}"></label>
+          <label>${T('Owner','负责人')}<input id="ed_owner" value="${esc(s.owner||'')}"></label>
+        </div><div class="sug-actions"><button class="btn-primary" onclick="pmcRewrite('${s.id}')">${T('Save & update in Jira','保存并更新 Jira')}</button><button class="btn-ghost" onclick="PMC.editing=null;pmcRender()">${T('Cancel','取消')}</button></div>`
+        : (can('approve') && !j.dryRun ? `<div class="sug-actions"><button class="btn-ghost" onclick="PMC.editing='${s.id}';pmcRender()">${T('Edit & update in Jira','修改并更新 Jira')}</button></div>` : ''))
       : `<div class="sug-result"><b>${T('Rejected','已驳回')}</b> · ${when}${s.rejectReason?` · ${esc(s.rejectReason)}`:''}</div>`;
   }
   return `<div class="sug ${s.status}">
-    <div class="sug-top"><span class="sug-kind">${esc(L(k))}</span>${keyHTML}<span class="proj-tag">${esc(projName(s.project))}</span>${conf}</div>
+    <div class="sug-top"><span class="sug-kind">${esc(L(k))}</span>${keyHTML}<span class="proj-tag">${esc(projName(s.project))}</span>${conf}${s.status==='approved'&&!(s.jira&&s.jira.dryRun)?`<span class="conf-badge confirmed">${T('Already in Jira','已经写入 Jira')}${(s.jira&&s.jira.createdKey)?' · '+esc(s.jira.createdKey):''}</span>`:''}</div>
     <div class="sug-title">${esc(s.title)}</div>
     <p class="sug-detail">${esc(s.detail)}</p>
     ${meta?`<div class="sug-meta">${meta}</div>`:''}
     ${s.evidence?`<div class="prop-evidence"><b>${T('From the notes','纪要原文')}</b> “${esc(s.evidence)}”</div>`:''}
     ${s.reason?`<div class="prop-reason">${esc(s.reason)}</div>`:''}
+    ${s.status==='pending'&&s.kind==='new_ticket'&&PMC.editing!==s.id?candidatesHTML(s):''}
     ${actions}
   </div>`;
 }
@@ -4821,17 +4862,17 @@ function renderTodo(){
   const f = PMC.filter;
   const byStatus = st => PMC.suggestions.filter(s=>s.status===st).length;
   const projects = [...new Set(PMC.suggestions.map(s=>s.project))];
-  let list = PMC.suggestions.filter(s=>s.status===f.status && (f.project==='all'||s.project===f.project) && (!f.meeting||s.meetingId===f.meeting));
+  let list = PMC.suggestions.filter(s=>(f.status==='active' ? (s.status==='pending'||s.status==='approved'||s.status==='applying') : s.status===f.status) && (f.project==='all'||s.project===f.project) && (!f.meeting||s.meetingId===f.meeting));
   const pill = (val, cur, label, on) => `<button class="pill ${val===cur?'active':''}" onclick="${on}">${label}</button>`;
   const mtg = f.meeting && PMC.meetings.find(m=>m.id===f.meeting);
   let html = `<div class="pmc-filters">
-    <div class="pillgroup">${['pending','approved','rejected'].map(st=>pill(st,f.status,`${{pending:T('Pending','待审批'),approved:T('Approved','已批准'),rejected:T('Rejected','已驳回')}[st]} (${byStatus(st)})`,`PMC.filter.status='${st}';pmcRender()`)).join('')}</div>
+    <div class="pillgroup">${['active','pending','approved','rejected'].map(st=>pill(st,f.status,`${{active:T('All','全部'),pending:T('Pending','待审批'),approved:T('Written to Jira','已写入 Jira'),rejected:T('Rejected','已驳回')}[st]} (${st==='active'?byStatus('pending')+byStatus('approved'):byStatus(st)})`,`PMC.filter.status='${st}';pmcRender()`)).join('')}</div>
     <div class="pillgroup">${pill('all',f.project,T('All projects','全部项目'),"PMC.filter.project='all';pmcRender()")}${projects.map(p=>pill(p,f.project,esc(projName(p)),`PMC.filter.project='${p}';pmcRender()`)).join('')}</div>
     ${mtg?`<span class="pf-chip">${T('Meeting','会议')}: ${esc(mtg.title)} <a style="cursor:pointer;margin-left:4px" onclick="PMC.filter.meeting=null;pmcRender()">✕</a></span>`:''}
   </div>`;
   if(!list.length){
-    html += `<div class="panel pmc-empty"><h3>${f.status==='pending'?T('Nothing waiting for approval','没有待审批事项'):T('Nothing here yet','暂无记录')}</h3>
-      <p>${f.status==='pending'?T('New suggestions appear after the next meeting is synced from Granola.','下一场会议从 Granola 同步后会出现新建议。'):''}</p></div>`;
+    html += `<div class="panel pmc-empty"><h3>${(f.status==='pending'||f.status==='active')?T('Nothing waiting for approval','没有待审批事项'):T('Nothing here yet','暂无记录')}</h3>
+      <p>${(f.status==='pending'||f.status==='active')?T('New suggestions appear after the next meeting is synced from Granola.','下一场会议从 Granola 同步后会出现新建议。'):''}</p></div>`;
     box.innerHTML = html; return;
   }
   const groups = {};
@@ -4932,7 +4973,7 @@ function renderHistory(){
         <span class="pf-chip">${m.counts.approved} ${T('approved','已批准')}</span>
         <span class="pf-chip">${m.counts.rejected} ${T('rejected','已驳回')}</span>
         <span class="sp" style="flex:1"></span>
-        <button class="btn-ghost" onclick="PMC.filter={status:'pending',project:'all',meeting:'${m.id}'};goPage('todo')">${T('View to-dos','查看待办')}</button>
+        <button class="btn-ghost" onclick="PMC.filter={status:'active',project:'all',meeting:'${m.id}'};goPage('todo')">${T('View to-dos','查看待办')}</button>
         <button class="btn-ghost" onclick="pmcToggleNotes('${m.id}')">${notes?T('Hide notes','收起纪要'):T('Show notes','查看纪要')}</button>
         ${can('ingest')?`<button class="btn-withdraw" onclick="pmcReanalyse('${m.id}')">${T('Re-analyse','重新分析')}</button>`:''}
       </div>

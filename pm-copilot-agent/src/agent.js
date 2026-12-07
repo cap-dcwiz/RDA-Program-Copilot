@@ -112,6 +112,34 @@ async function decide(id, decision, user, extra = {}) {
   return s;
 }
 
+/* Edit something already written to Jira and write it again, in place: the same ticket is updated (or the
+   same comment edited), never a second one created. */
+async function rewrite(id, patch, user) {
+  const db = store.load();
+  const s = db.suggestions.find(x => x.id === id);
+  if (!s) throw Object.assign(new Error('Suggestion not found'), { status: 404 });
+  if (s.status === 'applying') throw Object.assign(new Error('Already being written to Jira'), { status: 409 });
+  if (s.status !== 'approved') throw Object.assign(new Error('Only items already written to Jira can be re-written'), { status: 409 });
+  const before = {}; const changed = {};
+  for (const k of ['title', 'detail', 'newDueDate', 'owner']) if (k in patch && patch[k] !== s[k]) { before[k] = s[k]; changed[k] = [s[k], patch[k]]; }
+  const m = db.meetings.find(x => x.id === s.meetingId) || { title: 'Delivery health check', date: s.createdAt };
+  const prevStatus = s.status;
+  s.status = 'applying'; s.applyingBy = user.name; s.applyingSince = new Date().toISOString();
+  Object.assign(s, Object.fromEntries(Object.keys(changed).map(k => [k, patch[k]])));
+  store.save();
+  try {
+    const r = await jira.reapply(s, m, user);
+    s.jira = { ...(s.jira || {}), ...r, createdKey: (s.jira && s.jira.createdKey) || r.createdKey, commentId: r.commentId || (s.jira && s.jira.commentId) };
+  } catch (e) {
+    Object.assign(s, before); s.status = prevStatus; delete s.applyingBy; delete s.applyingSince; store.save(); throw e;
+  }
+  s.status = 'approved'; delete s.applyingBy; delete s.applyingSince;
+  s.rewrittenBy = user.name; s.rewrittenAt = new Date().toISOString();
+  store.audit(user.name, 'rewrite', s.id, `${s.kind} ${(s.jira && s.jira.createdKey) || s.jiraKey || ''} ${JSON.stringify(changed)}${s.jira && s.jira.dryRun ? ' (dry run)' : ''}`);
+  store.save();
+  return s;
+}
+
 const EDITABLE = ['title', 'detail', 'newDueDate', 'owner', 'jiraKey', 'kind', 'project'];
 function edit(id, patch, user) {
   const db = store.load();
@@ -146,4 +174,4 @@ async function backfillPlanFeed(by = 'backfill') {
   return { meetings: todo.length };
 }
 
-module.exports = { ingest, syncGranola, decide, edit, backfillPlanFeed };
+module.exports = { ingest, syncGranola, decide, edit, rewrite, backfillPlanFeed };
