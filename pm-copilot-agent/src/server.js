@@ -15,7 +15,7 @@
    GET  /api/suggestions?status=            page: todo      (only projects the user may see)
    GET  /api/meetings, /api/meetings/:id    page: history
    GET  /api/audit                          page: history
-   POST /api/suggestions/:id/approve|reject|edit     action: approve
+   POST /api/suggestions/:id/approve|reject|edit|rewrite     action: approve (rewrite = update what was already written to Jira)
    GET  /api/teams/members                  people in the registered Teams chat  action: approve
    POST /api/teams/nudge {to,id,item,reason} Luna @mentions them in that chat     action: approve
    GET  /api/insight                        delivery health + meeting-vs-Jira gaps   approve + every project
@@ -325,11 +325,12 @@ async function route(req, res, user) {
     const r = await agent.ingest({ ...mt, updatedAt: `re-${Date.now()}` }, user.name);
     return send(res, 200, meetingCard(r.meeting, store.load(), user));
   }
-  if ((m = p.match(/^\/api\/suggestions\/([\w-]+)\/(approve|reject|edit)$/))) {
+  if ((m = p.match(/^\/api\/suggestions\/([\w-]+)\/(approve|reject|edit|rewrite)$/))) {
     action(user, 'approve');
     const s = db.suggestions.find(x => x.id === m[1]);
     if (!s || !P.canSeeProject(user.perms, s.project)) throw err(404, 'Suggestion not found');
     if (m[2] === 'edit') { if (body.project && !P.canSeeProject(user.perms, body.project)) throw err(403, 'You cannot move a to-do to a project you cannot see'); return send(res, 200, agent.edit(m[1], body, user)); }
+    if (m[2] === 'rewrite') return send(res, 200, await agent.rewrite(m[1], body, user));
     return send(res, 200, await agent.decide(m[1], m[2], user, body));
   }
   throw err(404, 'Not found');
