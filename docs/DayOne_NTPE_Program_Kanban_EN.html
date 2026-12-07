@@ -3753,12 +3753,12 @@ function showToast(title, body){
      · a cooldown after each switch swallows trackpad momentum, so one gesture moves one view.
    The hint pill shows what is about to happen, jumps straight there if clicked, and can be
    switched off for good with its ✕. */
-const EDGE_THRESHOLD = 170;   // px of continued scrolling past an edge before the view flips
-const SNAP_COOLDOWN = 650;    // ms after a switch during which scrolling is ignored
-const EDGE_DECAY_MS = 900;    // stillness that lets a part-finished push fade back to nothing
-const RUBBER_MAX = 16;        // px the page gives way by, as resistance while you push
-let SNAP_ENABLED = false;   // opt-in: pushing past the end of a tab used to jump to the neighbouring tab, which read as 'scrolling up goes to the previous page'
-try{ SNAP_ENABLED = localStorage.getItem('dc_snap') === 'on'; }catch(e){}
+const EDGE_THRESHOLD = 480;   // px of continued scrolling past an edge before the view flips
+const SNAP_COOLDOWN = 900;    // ms after a switch during which scrolling is ignored
+const EDGE_DECAY_MS = 600;    // stillness that lets a part-finished push fade back to nothing
+const RUBBER_MAX = 60;        // px the page gives way by, as resistance while you push
+let SNAP_ENABLED = true;   // on by default, but it takes a long, deliberate push (EDGE_THRESHOLD) so an ordinary scroll to the end never changes tab
+try{ SNAP_ENABLED = localStorage.getItem('dc_snap') !== 'off'; }catch(e){}
 const EDGE_IDLE_RESET = 400;  // ms of stillness that ends a gesture, for momentum detection
 let _snapUntil = 0, _edgePush = 0, _edgeDir = 0, _edgeLast = 0, _awaitIdle = false;
 
@@ -3849,7 +3849,7 @@ function handleEdgeScroll(dy, target){
   showSnapHint(dir, next, progress);
   // Let the page give way a little as you push — the resistance makes the threshold something you
   // can feel, instead of a hidden number you cross by surprise.
-  setRubber(-dir * RUBBER_MAX * (1 - Math.pow(1 - progress, 2)), false);
+  setRubber(-dir * RUBBER_MAX * Math.pow(progress, 0.8), false);
 }
 /* Let go: slide the page back and drop a half-finished push. */
 function releaseEdge(){ _edgePush = 0; setRubber(0, true); hideSnapHint(); }
